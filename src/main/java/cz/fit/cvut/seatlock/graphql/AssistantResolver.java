@@ -25,7 +25,11 @@ public class AssistantResolver {
             @Size(max = 2000, message = "Question must not exceed 2000 characters") String question,
             @Argument @NotBlank(message = "Conversation ID must not be blank")
             @Size(max = 64, message = "Conversation ID must not exceed 64 characters") String conversationId,
+            @Argument @Size(min = 1, max = 64, message = "Action ID must contain 1 to 64 characters") String actionId,
             @AuthenticationPrincipal SeatlockUserDetails user) {
+        if (actionId != null) {
+            return assistantService.askAction(conversationId, user == null ? null : user.getId(), actionId);
+        }
         return assistantService.ask(question, conversationId, user == null ? null : user.getId());
     }
 }

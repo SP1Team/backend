@@ -1,8 +1,73 @@
 type AssistantAnswer {
     answer: String!
     conversationId: String!
+    cards: [AssistantEventCard!]!
+    orderCards: [AssistantOrderCard!]!
+    hasMoreCards: Boolean!
+    status: AssistantStatus!
+    actions: [AssistantAction!]!
+}
+
+type AssistantAction {
+    id: ID!
+    type: AssistantActionType!
+    kind: AssistantActionKind!
+    label: String!
+    question: String!
+}
+
+enum AssistantActionKind { SEND_MESSAGE FILL_INPUT }
+enum AssistantActionType {
+    MORE_EVENTS
+    MORE_FAVORITES
+    MORE_ORDERS
+    CHANGE_CITY
+    CHANGE_DATES
+    EVENT_DETAILS
+    HOW_TO_BUY
+}
+
+enum AssistantStatus {
+    OK
+    AUTH_REQUIRED
+    AI_UNAVAILABLE
+    ERROR
+}
+
+type AssistantEventCard {
+    type: String!
+    eventId: ID!
+    name: String!
+    date: String!
+    startTime: String
+    endTime: String
+    hallName: String
+    city: String
+    description: String
+    url: String!
+    actions: [AssistantAction!]!
+}
+
+type AssistantOrderCard {
+    type: String!
+    orderId: ID!
+    name: String!
+    date: String!
+    startTime: String
+    endTime: String
+    hallName: String
+    city: String
+    seats: [AssistantOrderSeat!]!
+    totalPrice: Float!
+    orderStatus: String!
+    url: String!
+}
+
+type AssistantOrderSeat {
+    rowNumber: Int!
+    seatNumber: Int!
 }
 
 extend type Mutation {
-    askAssistant(question: String!, conversationId: String!): AssistantAnswer!
+    askAssistant(question: String!, conversationId: String!, actionId: ID): AssistantAnswer!
 }

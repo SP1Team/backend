@@ -46,6 +46,9 @@ services:
     env_file:
       - database_local.env
       - security.env
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
     ports:
       - "8080:8080"
     networks:

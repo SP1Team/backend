@@ -6,7 +6,10 @@ import cz.fit.cvut.seatlock.domain.Hall;
 import cz.fit.cvut.seatlock.domain.Order;
 import cz.fit.cvut.seatlock.domain.Performer;
 import cz.fit.cvut.seatlock.dto.ActivitySearchRequest;
+import cz.fit.cvut.seatlock.dto.AssistantEventCard;
+import cz.fit.cvut.seatlock.dto.AssistantOrderCard;
 import cz.fit.cvut.seatlock.dto.OrderResponse;
+import cz.fit.cvut.seatlock.dto.OrderSearchFilter;
 import cz.fit.cvut.seatlock.dto.PriceZoneInfo;
 import cz.fit.cvut.seatlock.dto.SeatMapResponse;
 import cz.fit.cvut.seatlock.dto.SeatMapRow;
@@ -20,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -40,8 +44,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Read-only tools the assistant is allowed to call. Every method returns plain text that is fed back
- * to the model, so the model never sees entities, only the facts we choose to expose.
+ * Read-only tools the assistant is allowed to call. Tool text is fed back to the model, while event
+ * cards are collected directly from application data in a context belonging to this request.
  * <p>
  * Tools never accept a user id: personal data is resolved from the security context, otherwise the
  * model would be able to read somebody else's orders.
@@ -51,10 +55,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AssistantTools {
 
-    private static final int MAX_ACTIVITIES = 10;
+    private static final int MAX_ACTIVITIES = AssistantCardCollector.MAX_LIMIT;
     private static final int MAX_ROWS = 25;
-    private static final int MAX_ORDERS = 10;
-    private static final int MAX_FAVORITES = 10;
+    private static final int MAX_ORDERS = AssistantCardCollector.MAX_LIMIT;
+    private static final int MAX_FAVORITES = AssistantCardCollector.MAX_LIMIT;
 
     private static final String NOT_SIGNED_IN =
             "The user is not signed in, so personal data is not available. Ask them to sign in first.";
@@ -73,8 +77,9 @@ public class AssistantTools {
 
     @Tool(name = "search_activities",
             description = "Search Seatlock events (activities) by free text, date range, city and category. "
-                    + "Returns up to " + MAX_ACTIVITIES + " upcoming events with id, name, date, time, city, "
-                    + "hall and category. Always call this tool before talking about a concrete event.")
+                    + "Returns five events by default (at most " + MAX_ACTIVITIES + ") with id, name, date, time, city, "
+                    + "hall, category and a website URL, and attaches event cards. "
+                    + "Use this to find event IDs not already present in the conversation's server-provided cards.")
     public String searchActivities(
             @ToolParam(required = false,
                     description = "Free text matched against event name, description and performers, e.g. 'jazz' (optional)")
@@ -86,7 +91,19 @@ public class AssistantTools {
             @ToolParam(required = false, description = "City name exactly as returned by list_cities (optional)")
             String city,
             @ToolParam(required = false, description = "Category name exactly as returned by list_categories (optional)")
-            String category) {
+            String category,
+            @ToolParam(required = false, description = "Number of events to show, default 5, maximum 8. "
+                    + "Only increase above 5 if the user explicitly asks for more events.")
+            Integer limit,
+            @ToolParam(required = false, description = "Number of matching events to skip, default 0. "
+                    + "For the next page use the next offset recorded with the previous cards.")
+            Integer offset,
+            ToolContext toolContext) {
+
+        AssistantCardCollector cards = AssistantCardCollector.from(toolContext);
+        int shownLimit = cards.limit(limit);
+        int skipped = offset == null ? 0 : Math.max(0, offset);
+        cards.showEvents(List.of(), false);
 
         LocalDate from;
         LocalDate to;
@@ -94,21 +111,26 @@ public class AssistantTools {
             from = parseDate(dateFrom);
             to = parseDate(dateTo);
         } catch (DateTimeParseException e) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "Invalid date format, expected yyyy-MM-dd.";
         }
         if (from == null && to == null) {
             from = LocalDate.now();
         }
         if (from != null && to != null && from.isAfter(to)) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "The start date must not be after the end date.";
         }
 
+        ActivitySearchRequest search = new ActivitySearchRequest(
+                blankToNull(text), null, from, to, null, blankToNull(category), blankToNull(city));
+        cards.searchContext(search);
         List<Activity> activities;
         try {
-            activities = activityService.search(new ActivitySearchRequest(
-                    blankToNull(text), null, from, to, null, blankToNull(category), blankToNull(city)));
+            activities = activityService.search(search);
         } catch (RuntimeException e) {
             log.warn("Assistant search failed", e);
+            AssistantRequestOutcome.from(toolContext).fail();
             return SEARCH_UNAVAILABLE;
         }
         if (activities.isEmpty()) {
@@ -116,16 +138,23 @@ public class AssistantTools {
         }
 
         List<Activity> sorted = activities.stream()
-                .sorted(Comparator.comparing(Activity::getDate).thenComparing(Activity::getStartTime))
+                .sorted(Comparator.comparing(Activity::getDate).thenComparing(Activity::getStartTime)
+                        .thenComparing(Activity::getId))
                 .toList();
-        List<Activity> shown = sorted.stream().limit(MAX_ACTIVITIES).toList();
+        List<Activity> shown = sorted.stream().skip(skipped).limit(shownLimit).toList();
+        if (shown.isEmpty()) {
+            return "No more events after offset " + skipped + ". Total matches: " + sorted.size() + '.';
+        }
 
         Map<UUID, Hall> halls = hallsById(shown);
         Map<UUID, ActivityCategory> categories = categoriesById(shown);
+        cards.showEvents(shown.stream()
+                .map(activity -> AssistantEventCard.from(activity, halls.get(activity.getHallId()), false))
+                .toList(), sorted.size() > (long) skipped + shown.size(), skipped + shown.size());
 
         StringBuilder answer = new StringBuilder("Found ").append(sorted.size()).append(" event(s)");
         if (sorted.size() > shown.size()) {
-            answer.append(", showing the first ").append(shown.size());
+            answer.append(", showing ").append(shown.size()).append(" starting at offset ").append(skipped);
         }
         answer.append(":\n");
         for (Activity activity : shown) {
@@ -139,12 +168,14 @@ public class AssistantTools {
 
     @Tool(name = "get_activity_details",
             description = "Full details of one event by id: description, hall address, performers, ticket types "
-                    + "with prices and the number of free seats.")
+                    + "with prices and the number of unsold seats. Temporary reservations are not included.")
     public String getActivityDetails(
-            @ToolParam(description = "Event id returned by search_activities") String activityId) {
+            @ToolParam(description = "Event id from search_activities or a server-provided card in conversation history") String activityId,
+            ToolContext toolContext) {
 
         UUID id = parseUuid(activityId);
         if (id == null) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "Invalid event id.";
         }
 
@@ -152,6 +183,7 @@ public class AssistantTools {
         try {
             activity = activityService.getActivityById(id);
         } catch (RuntimeException e) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "Event " + activityId + " was not found.";
         }
 
@@ -160,9 +192,11 @@ public class AssistantTools {
         List<Performer> performers = performerRepository.findAllByActivityIds(List.of(id))
                 .getOrDefault(id, List.of());
         SeatOverview seats = loadSeatOverview(id);
+        AssistantCardCollector.from(toolContext).focusEvent(AssistantEventCard.from(activity, hall, true));
 
         StringBuilder answer = new StringBuilder();
         answer.append("Event ").append(activity.getName()).append(" (id=").append(activity.getId()).append(")\n");
+        answer.append("URL: ").append(AssistantEventCard.eventUrl(id)).append('\n');
         answer.append("Date: ").append(activity.getDate()).append(' ')
                 .append(formatTime(activity.getStartTime())).append('-')
                 .append(formatTime(activity.getEndTime())).append('\n');
@@ -180,37 +214,56 @@ public class AssistantTools {
                     .append('\n');
         }
         answer.append("Ticket types: ").append(formatPrices(seats.priceZones())).append('\n');
-        answer.append("Free seats: ").append(seats.freeSeats()).append(" of ").append(seats.totalSeats());
+        answer.append("Unsold seats: ").append(seats.freeSeats()).append(" of ").append(seats.totalSeats())
+                .append(". Temporary reservations are not checked; current availability is shown on the seat map.");
         return answer.toString();
     }
 
+    /** Expands the website card without generating text or checking live seat availability. */
+    void showActivityCard(UUID id, ToolContext context) {
+        Activity activity = activityService.getActivityById(id);
+        Hall hall = hallRepository.findById(activity.getHallId()).orElse(null);
+        AssistantCardCollector.from(context).focusEvent(AssistantEventCard.from(activity, hall, true));
+    }
+
     @Tool(name = "get_seat_availability",
-            description = "Free seats per row for one event with ticket types and prices. Use it before "
-                    + "recommending seats; it does not reserve anything.")
+            description = "Unsold seats per row with ticket types and prices. Temporary reservations are NOT "
+                    + "included. This cannot confirm live availability or adjacent seats for a group and does not reserve anything.")
     public String getSeatAvailability(
-            @ToolParam(description = "Event id returned by search_activities") String activityId) {
+            @ToolParam(description = "Event id from search_activities or a server-provided card in conversation history") String activityId,
+            ToolContext toolContext) {
 
         UUID id = parseUuid(activityId);
         if (id == null) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "Invalid event id.";
         }
 
         SeatOverview seats;
+        Activity activity;
         try {
+            activity = activityService.getActivityById(id);
             seats = loadSeatOverview(id);
         } catch (RuntimeException e) {
+            AssistantRequestOutcome.from(toolContext).fail();
             return "Event " + activityId + " was not found.";
         }
+        Hall hall = hallRepository.findById(activity.getHallId()).orElse(null);
+        AssistantCardCollector.from(toolContext).focusEvent(AssistantEventCard.from(activity, hall, false));
         if (seats.totalSeats() == 0) {
             return "This event has no seats configured yet.";
         }
 
         StringBuilder answer = new StringBuilder();
-        answer.append("Free seats: ").append(seats.freeSeats()).append(" of ").append(seats.totalSeats()).append('\n');
+        answer.append("Event: ").append(activity.getName()).append('\n');
+        answer.append("URL: ").append(AssistantEventCard.eventUrl(id)).append('\n');
+        answer.append("Unsold seats: ").append(seats.freeSeats()).append(" of ").append(seats.totalSeats()).append('\n');
+        answer.append("Temporary reservations are not checked. Cannot confirm live availability or adjacent seats; "
+                + "open the seat map to check.\n");
         answer.append("Ticket types: ").append(formatPrices(seats.priceZones())).append('\n');
         for (RowSeats row : seats.rows().stream().limit(MAX_ROWS).toList()) {
             answer.append("- row ").append(row.number()).append(": ")
-                    .append(row.freeSeats()).append(" free of ").append(row.totalSeats());
+                    .append(row.freeSeats()).append(" unsold of ").append(row.totalSeats());
             if (!row.ticketTypes().isEmpty()) {
                 answer.append(" (").append(String.join(", ", row.ticketTypes())).append(')');
             }
@@ -239,21 +292,88 @@ public class AssistantTools {
 
     @Tool(name = "get_my_upcoming_orders",
             description = "Orders of the signed-in user for upcoming events, with seats, total price and status. "
-                    + "Requires a signed-in user.")
-    public String getMyUpcomingOrders() {
+                    + "Attaches order cards with website URLs. Shows five by default, at most " + MAX_ORDERS + ". "
+                    + "Filters by event city, category and inclusive event date range BEFORE pagination. "
+                    + "Month boundaries accept yyyy-MM and expand to the whole month. Requires a signed-in user.")
+    public String getMyUpcomingOrders(
+            @ToolParam(required = false, description = "Event city, exact name from list_cities (case-insensitive)") String city,
+            @ToolParam(required = false, description = "Event category, exact name from list_categories (case-insensitive)") String category,
+            @ToolParam(required = false, description = "Inclusive first event date yyyy-MM-dd, or first month yyyy-MM. "
+                    + "A single month selects its entire calendar month.") String dateFrom,
+            @ToolParam(required = false, description = "Inclusive last event date yyyy-MM-dd, or last month yyyy-MM. "
+                    + "For two months use first month in dateFrom and last month in dateTo, including all intervening dates.") String dateTo,
+            @ToolParam(required = false, description = "Number of orders to show, default 5, maximum 8. "
+                    + "Only increase above 5 if the user explicitly asks for more orders.") Integer limit,
+            @ToolParam(required = false, description = "Number of orders to skip, default 0. "
+                    + "For the next page use the next order offset recorded with the previous cards.") Integer offset,
+            ToolContext toolContext) {
+        return getMyOrders(city, category, dateFrom, dateTo, limit, offset, toolContext, false);
+    }
+
+    @Tool(name = "get_my_past_orders",
+            description = "Orders of the signed-in user for past events, with seats, total price and status. "
+                    + "Attaches order cards with website URLs. Shows five by default, at most " + MAX_ORDERS + ". "
+                    + "Filters by event city, category and inclusive event date range BEFORE pagination. "
+                    + "Month boundaries accept yyyy-MM and expand to the whole month. Returns newest past events first. Orders are purchase history, not proof of attendance. Requires a signed-in user.")
+    public String getMyPastOrders(
+            @ToolParam(required = false, description = "Event city, exact name from list_cities (case-insensitive)") String city,
+            @ToolParam(required = false, description = "Event category, exact name from list_categories (case-insensitive)") String category,
+            @ToolParam(required = false, description = "Inclusive first event date yyyy-MM-dd, or first month yyyy-MM. "
+                    + "A single month selects its entire calendar month.") String dateFrom,
+            @ToolParam(required = false, description = "Inclusive last event date yyyy-MM-dd, or last month yyyy-MM. "
+                    + "For two months use first month in dateFrom and last month in dateTo, including all intervening dates.") String dateTo,
+            @ToolParam(required = false, description = "Number of orders to show, default 5, maximum 8. "
+                    + "Only increase above 5 if the user explicitly asks for more orders.") Integer limit,
+            @ToolParam(required = false, description = "Number of orders to skip, default 0. "
+                    + "For the next page use the next order offset recorded with the previous cards.") Integer offset,
+            ToolContext toolContext) {
+        return getMyOrders(city, category, dateFrom, dateTo, limit, offset, toolContext, true);
+    }
+
+    private String getMyOrders(String city, String category, String dateFrom, String dateTo,
+                               Integer limit, Integer offset, ToolContext toolContext, boolean past) {
         UUID userId = currentUserId();
         if (userId == null) {
+            AssistantRequestOutcome.from(toolContext).requireAuthentication();
             return NOT_SIGNED_IN;
         }
 
-        List<Order> orders = orderService.getUpcomingOrdersByUserId(userId);
+        AssistantCardCollector cards = AssistantCardCollector.from(toolContext);
+        int shownLimit = cards.limit(limit);
+        int skipped = offset == null ? 0 : Math.max(0, offset);
+        cards.showOrders(List.of(), false, skipped);
+        OrderSearchFilter filter;
+        try {
+            filter = OrderSearchFilter.parse(city, category, dateFrom, dateTo);
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            AssistantRequestOutcome.from(toolContext).fail();
+            return "Invalid date range. Use yyyy-MM-dd or yyyy-MM; dateFrom must not be after dateTo.";
+        }
+        cards.orderSearchContext(filter, past);
+        List<Order> orders;
+        if (past) {
+            orders = filter.isEmpty() ? orderService.getPastOrdersByUserId(userId)
+                    : orderService.getPastOrdersByUserId(userId, filter);
+        } else {
+            orders = filter.isEmpty() ? orderService.getUpcomingOrdersByUserId(userId)
+                    : orderService.getUpcomingOrdersByUserId(userId, filter);
+        }
+        String period = past ? "past" : "upcoming";
         if (orders.isEmpty()) {
-            return "The user has no upcoming orders.";
+            cards.preserveAccompanyingFacts();
+            return "The user has no " + period + " orders matching these filters.";
         }
 
+        List<Order> shown = orders.stream().skip(skipped).limit(shownLimit).toList();
+        if (shown.isEmpty()) {
+            cards.preserveAccompanyingFacts();
+            return "No more orders after offset " + skipped + ". Total " + period + " orders: " + orders.size() + '.';
+        }
+        List<AssistantOrderCard> orderCards = new ArrayList<>();
         StringBuilder answer = new StringBuilder();
-        for (Order order : orders.stream().limit(MAX_ORDERS).toList()) {
-            OrderResponse detail = orderService.getOrderById(order.getId());
+        for (Order order : shown) {
+            OrderResponse detail = orderService.getOrderByIdForUser(order.getId(), userId);
+            orderCards.add(AssistantOrderCard.from(detail));
             String seats = detail.tickets().stream()
                     .map(ticket -> "row " + ticket.rowNumber() + " seat " + ticket.seatNumber())
                     .collect(Collectors.joining(", "));
@@ -266,37 +386,62 @@ public class AssistantTools {
                     .append(" | ").append(seats)
                     .append(" | total ").append(formatPrice(detail.totalPrice()))
                     .append(" | status ").append(detail.status())
+                    .append(" | url=/my-orders/").append(detail.id())
                     .append('\n');
         }
-        if (orders.size() > MAX_ORDERS) {
-            answer.append("... ").append(orders.size() - MAX_ORDERS).append(" more orders omitted.\n");
+        cards.showOrders(orderCards, orders.size() > (long) skipped + shown.size(), skipped + shown.size());
+        if (orders.size() > (long) skipped + shown.size()) {
+            answer.append("... ").append(orders.size() - skipped - shown.size()).append(" more orders omitted.\n");
         }
         return answer.toString().stripTrailing();
     }
 
     @Tool(name = "get_my_favorite_activities",
-            description = "Events the signed-in user marked as favourite. Requires a signed-in user.")
-    public String getMyFavoriteActivities() {
+            description = "Events the signed-in user marked as favourite, with event cards and website URLs. "
+                    + "Shows five by default, at most " + MAX_FAVORITES + ". Requires a signed-in user.")
+    public String getMyFavoriteActivities(
+            @ToolParam(required = false, description = "Number of events to show, default 5, maximum 8. "
+                    + "Only increase above 5 if the user explicitly asks for more events.")
+            Integer limit,
+            @ToolParam(required = false, description = "Number of favourites to skip, default 0. "
+                    + "For the next page use the next offset recorded with the previous cards.")
+            Integer offset,
+            ToolContext toolContext) {
         UUID userId = currentUserId();
         if (userId == null) {
+            AssistantRequestOutcome.from(toolContext).requireAuthentication();
             return NOT_SIGNED_IN;
         }
 
         List<Activity> favorites = favoriteService.getFavoriteActivities(userId);
+        AssistantCardCollector cards = AssistantCardCollector.from(toolContext);
+        int shownLimit = cards.limit(limit);
+        int skipped = offset == null ? 0 : Math.max(0, offset);
+        cards.favoritesContext();
         if (favorites.isEmpty()) {
+            cards.showEvents(List.of(), false);
             return "The user has no favourite events yet.";
         }
 
-        List<Activity> shown = favorites.stream().limit(MAX_FAVORITES).toList();
+        List<Activity> shown = favorites.stream()
+                .sorted(Comparator.comparing(Activity::getDate).thenComparing(Activity::getStartTime)
+                        .thenComparing(Activity::getId))
+                .skip(skipped).limit(shownLimit).toList();
         Map<UUID, Hall> halls = hallsById(shown);
+        cards.showEvents(shown.stream()
+                .map(activity -> AssistantEventCard.from(activity, halls.get(activity.getHallId()), false))
+                .toList(), favorites.size() > (long) skipped + shown.size(), skipped + shown.size());
+        if (shown.isEmpty()) {
+            return "No more favourites after offset " + skipped + ". Total favourites: " + favorites.size() + '.';
+        }
         StringBuilder answer = new StringBuilder();
         for (Activity activity : shown) {
             answer.append("- ")
                     .append(formatActivity(activity, halls.get(activity.getHallId()), null))
                     .append('\n');
         }
-        if (favorites.size() > shown.size()) {
-            answer.append("... ").append(favorites.size() - shown.size()).append(" more events omitted.\n");
+        if (favorites.size() > (long) skipped + shown.size()) {
+            answer.append("... ").append(favorites.size() - skipped - shown.size()).append(" more events omitted.\n");
         }
         return answer.toString().stripTrailing();
     }
@@ -336,6 +481,7 @@ public class AssistantTools {
         if (category != null) {
             line.append(" | category: ").append(category.getName());
         }
+        line.append(" | url=").append(AssistantEventCard.eventUrl(activity.getId()));
         return line.toString();
     }
 
