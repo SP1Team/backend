@@ -44,6 +44,27 @@ When you need to modify the database (add a table or a column):
 
 ---
 
+## Event search date filters
+
+`searchActivities(input: SearchInput!)` accepts date strings in `yyyy-MM-dd` format.
+Use `dateFrom` and `dateTo` for an inclusive date range, optionally combined with `city`, `category`
+and `text`. Omit unused filters (or pass `null`); do not send timestamps or empty date strings.
+
+```graphql
+query {
+  searchActivities(input: {city: "Amsterdam", dateFrom: "2026-05-10", dateTo: "2026-05-27"}) {
+    id
+    name
+    date
+    hall { name city }
+  }
+}
+```
+
+The only range fields are `dateFrom` and `dateTo`; `from` and `to` are not supported and are rejected
+by GraphQL validation. Reversed ranges are rejected with a GraphQL `BAD_REQUEST` error.
+A valid search without matches returns an empty list.
+
 ## 🤖 AI assistant (Spring AI)
 
 The application ships an in-app assistant built on [Spring AI](https://spring.io/projects/spring-ai).

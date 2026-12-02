@@ -81,8 +81,7 @@ public class GlobalGraphQLExceptionHandler {
     @GraphQlExceptionHandler
     public GraphQLError handleMethodValidationException(MethodValidationException ex, DataFetchingEnvironment env) {
 
-        String message = ex.getAllValidationResults().stream()
-                .flatMap(r -> r.getResolvableErrors().stream())
+        String message = ex.getAllErrors().stream()
                 .map(err -> err.getDefaultMessage())
                 .filter(Objects::nonNull)
                 .distinct()
