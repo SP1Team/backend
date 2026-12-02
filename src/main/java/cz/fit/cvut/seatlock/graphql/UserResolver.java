@@ -27,6 +27,9 @@ public class UserResolver {
 
     @QueryMapping
     public UserResponse me(@AuthenticationPrincipal SeatlockUserDetails details){
+        if (details == null) {
+            return null;
+        }
         return service.me(details.getUsername());
     }
 

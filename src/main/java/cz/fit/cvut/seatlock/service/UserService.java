@@ -19,7 +19,8 @@ public class UserService {
 
     public UserResponse me(String email) {
         var user = userRepository.findUserByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
-        return new UserResponse(user.getName(), user.getSurname(), user.getEmail(), user.getRole().getAuthority(), user.getPhoneNumber());
+        String phone = "+" + user.getCountryCode().replace("+", "") + user.getPhoneNumber();
+        return new UserResponse(user.getId(), user.getName(), user.getSurname(), user.getEmail(), user.getRole().getAuthority(), phone);
     }
 
     @Transactional
