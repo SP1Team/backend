@@ -41,6 +41,7 @@ public class AuthController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "User registered successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid registration data, including phone number"),
             @ApiResponse(responseCode = "409", description = "Email or phone number already in use"),
             @ApiResponse(responseCode = "500", description = "Internal server error")
     })

@@ -10,8 +10,10 @@ import cz.fit.cvut.seatlock.repository.UserRepository;
 import cz.fit.cvut.seatlock.security.JWTUtils;
 import cz.fit.cvut.seatlock.security.SeatlockUserDetailsService;
 import lombok.RequiredArgsConstructor;
-import org.jooq.exception.IntegrityConstraintViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,14 +38,19 @@ public class AuthService {
             );
             newUser.setRole(Role.ROLE_CUSTOMER);
             userRepository.save(newUser);
-        }catch (IntegrityConstraintViolationException ex){
+        }catch (DuplicateKeyException ex){
             throw new UserAlreadyExistsException("User with this email or phone number already exists");
         }
     }
 
 
     public String login(LoginRequest loginRequest) {
-        var userDetails = seatlockUserDetailsService.loadUserByUsername(loginRequest.email());
+        UserDetails userDetails;
+        try {
+            userDetails = seatlockUserDetailsService.loadUserByUsername(loginRequest.email());
+        } catch (UsernameNotFoundException ex) {
+            throw new InvalidCredentialsException("Invalid credentials");
+        }
         if(!passwordEncoder.matches(loginRequest.password(), userDetails.getPassword())){
             throw new InvalidCredentialsException("Invalid credentials");
         }

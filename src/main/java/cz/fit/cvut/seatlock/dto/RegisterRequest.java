@@ -1,10 +1,12 @@
 package cz.fit.cvut.seatlock.dto;
 
+import cz.fit.cvut.seatlock.validation.ValidPhoneNumber;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+@ValidPhoneNumber
 public record RegisterRequest(
         @NotBlank(message = "Email must not be blank")
         @Email(message = "Invalid email format")
@@ -24,7 +26,7 @@ public record RegisterRequest(
         String surname,
 
         @NotBlank(message = "Country code must not be blank")
-        @Pattern(regexp = "^\\+?[0-9]{1,4}$", message = "Invalid country code format")
+        @Pattern(regexp = "^\\+?[1-9][0-9]{0,2}$", message = "Invalid country code format")
         String countryCode,
 
         @NotBlank(message = "Phone number must not be blank")
