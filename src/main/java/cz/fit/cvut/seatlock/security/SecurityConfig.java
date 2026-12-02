@@ -47,8 +47,20 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/graphiql", "/graphiql/**", "/vendor/**").permitAll()
                         .requestMatchers("/graphql").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
+                .exceptionHandling(exceptions -> exceptions
+                        .defaultAuthenticationEntryPointFor((request, response, ex) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"error\":\"Authentication is required\",\"code\":\"UNAUTHORIZED\"}");
+                        }, request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/admin/"))
+                        .defaultAccessDeniedHandlerFor((request, response, ex) -> {
+                            response.setStatus(403);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"error\":\"Administrator access is required\",\"code\":\"FORBIDDEN\"}");
+                        }, request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/admin/")))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

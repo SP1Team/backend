@@ -1,13 +1,17 @@
 package cz.fit.cvut.seatlock.controller;
 
 import cz.fit.cvut.seatlock.exception.InvalidCredentialsException;
+import cz.fit.cvut.seatlock.exception.AdminUserException;
 import cz.fit.cvut.seatlock.exception.UserAlreadyExistsException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -15,6 +19,22 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice(basePackageClasses = AuthController.class)
 public class GlobalRestExceptionHandler {
+
+    @ExceptionHandler(AdminUserException.class)
+    public ResponseEntity<Map<String, String>> handleAdminUserException(AdminUserException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(Map.of("error", ex.getMessage(), "code", ex.getCode()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, String>> handleAccessDeniedException(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Administrator access is required", "code", "FORBIDDEN"));
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<Map<String, String>> handleInvalidRequest(Exception ex) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Invalid request", "code", "INVALID_REQUEST"));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, String>> handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
