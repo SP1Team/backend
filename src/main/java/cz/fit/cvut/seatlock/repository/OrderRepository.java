@@ -5,16 +5,20 @@ import cz.fit.cvut.seatlock.domain.Order;
 import cz.fit.cvut.seatlock.domain.User;
 import cz.fit.cvut.seatlock.dto.OrderActivityResponse;
 import cz.fit.cvut.seatlock.dto.OrderResponse;
+import cz.fit.cvut.seatlock.dto.OrderSearchFilter;
 import cz.fit.cvut.seatlock.dto.OrderTicketResponse;
 import static cz.fit.cvut.seatlock.generated.Tables.*;
 import lombok.RequiredArgsConstructor;
 import org.jooq.DSLContext;
+import org.jooq.Condition;
+import org.jooq.impl.DSL;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Objects;
 
 @Repository
 @RequiredArgsConstructor
@@ -70,14 +74,33 @@ public class OrderRepository {
     }
 
     public List<Order> findUpcomingByUserId(UUID userId) {
-        return dsl.selectDistinct(APP_ORDER.fields())
+        return findUpcomingByUserId(userId, new OrderSearchFilter(null, null, null, null));
+    }
+
+    public List<Order> findUpcomingByUserId(UUID userId, OrderSearchFilter filter) {
+        return findByUserAndPeriod(userId, filter, false);
+    }
+
+    private List<Order> findByUserAndPeriod(UUID userId, OrderSearchFilter filter, boolean past) {
+        Objects.requireNonNull(userId, "userId");
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Europe/Prague"));
+        Condition condition = APP_ORDER.USER_ID.eq(userId)
+                .and(past ? ACTIVITY.DATE.lessThan(today) : ACTIVITY.DATE.greaterOrEqual(today));
+        if (filter.city() != null) condition = condition.and(HALL.CITY.equalIgnoreCase(filter.city()));
+        if (filter.category() != null) condition = condition.and(ACTIVITY_CATEGORY.NAME.equalIgnoreCase(filter.category()));
+        if (filter.dateFrom() != null) condition = condition.and(ACTIVITY.DATE.greaterOrEqual(filter.dateFrom()));
+        if (filter.dateTo() != null) condition = condition.and(ACTIVITY.DATE.lessOrEqual(filter.dateTo()));
+        return dsl.select(APP_ORDER.fields())
                 .from(APP_ORDER)
                 .join(TICKET).on(TICKET.ORDER_ID.eq(APP_ORDER.ID))
                 .join(OFFER).on(TICKET.OFFER_ID.eq(OFFER.ID))
                 .join(ACTIVITY).on(OFFER.ACTIVITY_ID.eq(ACTIVITY.ID))
-                .where(APP_ORDER.USER_ID.eq(userId))
-                .and(ACTIVITY.DATE.greaterOrEqual(LocalDate.now()))
-                .orderBy(ACTIVITY.DATE.asc(), ACTIVITY.START_TIME.asc())
+                .join(HALL).on(ACTIVITY.HALL_ID.eq(HALL.ID))
+                .join(ACTIVITY_CATEGORY).on(ACTIVITY.ACTIVITY_CATEGORY_ID.eq(ACTIVITY_CATEGORY.ID))
+                .where(condition)
+                .groupBy(APP_ORDER.fields())
+                .orderBy(past ? DSL.max(ACTIVITY.DATE).desc() : DSL.min(ACTIVITY.DATE).asc(),
+                        past ? DSL.max(ACTIVITY.START_TIME).desc() : DSL.min(ACTIVITY.START_TIME).asc(), APP_ORDER.ID.asc())
                 .fetch(r -> {
                     Order o = r.into(Order.class);
                     User user = new User();
@@ -88,24 +111,23 @@ public class OrderRepository {
     }
 
     public List<Order> findPastByUserId(UUID userId) {
-        return dsl.selectDistinct(APP_ORDER.fields())
-                .from(APP_ORDER)
-                .join(TICKET).on(TICKET.ORDER_ID.eq(APP_ORDER.ID))
-                .join(OFFER).on(TICKET.OFFER_ID.eq(OFFER.ID))
-                .join(ACTIVITY).on(OFFER.ACTIVITY_ID.eq(ACTIVITY.ID))
-                .where(APP_ORDER.USER_ID.eq(userId))
-                .and(ACTIVITY.DATE.lessThan(LocalDate.now()))
-                .orderBy(ACTIVITY.DATE.desc(), ACTIVITY.START_TIME.desc())
-                .fetch(r -> {
-                    Order o = r.into(Order.class);
-                    User user = new User();
-                    user.setId(r.get(APP_ORDER.USER_ID));
-                    o.setUser(user);
-                    return o;
-                });
+        return findPastByUserId(userId, new OrderSearchFilter(null, null, null, null));
+    }
+
+    public List<Order> findPastByUserId(UUID userId, OrderSearchFilter filter) {
+        return findByUserAndPeriod(userId, filter, true);
     }
 
     public Optional<OrderResponse> findByIdAsResponse(UUID orderId) {
+        return findByIdAsResponse(orderId, DSL.noCondition());
+    }
+
+    public Optional<OrderResponse> findByIdAsResponseForUser(UUID orderId, UUID userId) {
+        Objects.requireNonNull(userId, "userId");
+        return findByIdAsResponse(orderId, APP_ORDER.USER_ID.eq(userId));
+    }
+
+    private Optional<OrderResponse> findByIdAsResponse(UUID orderId, Condition access) {
         var rows = dsl.select(
                         APP_ORDER.ID,
                         APP_ORDER.TOTAL_PRICE,
@@ -131,6 +153,7 @@ public class OrderRepository {
                 .join(ACTIVITY).on(OFFER.ACTIVITY_ID.eq(ACTIVITY.ID))
                 .join(HALL).on(ACTIVITY.HALL_ID.eq(HALL.ID))
                 .where(APP_ORDER.ID.eq(orderId))
+                .and(access)
                 .fetch();
 
         if (rows.isEmpty()) return Optional.empty();

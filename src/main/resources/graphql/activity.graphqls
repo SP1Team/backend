@@ -3,6 +3,7 @@ type SeatMapTicket{
     seat: Int!
     row: Int!
     type: String!
+    price: Float
 }
 
 type SeatMapRow{

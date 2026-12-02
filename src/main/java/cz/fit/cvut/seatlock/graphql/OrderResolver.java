@@ -12,6 +12,7 @@ import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.annotation.Validated;
 
@@ -26,11 +27,11 @@ public class OrderResolver {
     private final OrderService orderService;
 
     private UUID getCurrentUserId() {
-        var principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if (principal instanceof SeatlockUserDetails details) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof SeatlockUserDetails details) {
             return details.getId();
         }
-        throw new RuntimeException("User not authenticated");
+        throw new AccessDeniedException("User not authenticated");
     }
 
     @QueryMapping
@@ -50,7 +51,7 @@ public class OrderResolver {
 
     @QueryMapping
     public OrderResponse getOrderById(@Argument UUID id) {
-        return orderService.getOrderById(id);
+        return orderService.getOrderByIdForUser(id, getCurrentUserId());
     }
 
     @MutationMapping

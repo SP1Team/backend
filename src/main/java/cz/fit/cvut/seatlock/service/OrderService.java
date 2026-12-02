@@ -5,6 +5,7 @@ import cz.fit.cvut.seatlock.domain.enums.OrderStatus;
 import cz.fit.cvut.seatlock.domain.enums.TicketStatus;
 import cz.fit.cvut.seatlock.dto.CheckoutResponse;
 import cz.fit.cvut.seatlock.dto.OrderResponse;
+import cz.fit.cvut.seatlock.dto.OrderSearchFilter;
 import cz.fit.cvut.seatlock.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,8 +35,16 @@ public class OrderService {
         return orderRepository.findUpcomingByUserId(userId);
     }
 
+    public List<Order> getUpcomingOrdersByUserId(UUID userId, OrderSearchFilter filter) {
+        return orderRepository.findUpcomingByUserId(userId, filter);
+    }
+
     public List<Order> getPastOrdersByUserId(UUID userId) {
         return orderRepository.findPastByUserId(userId);
+    }
+
+    public List<Order> getPastOrdersByUserId(UUID userId, OrderSearchFilter filter) {
+        return orderRepository.findPastByUserId(userId, filter);
     }
 
     public List<Ticket> getTicketsByOrderId(UUID orderId) {
@@ -44,6 +53,11 @@ public class OrderService {
 
     public OrderResponse getOrderById(UUID orderId) {
         return orderRepository.findByIdAsResponse(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+    }
+
+    public OrderResponse getOrderByIdForUser(UUID orderId, UUID userId) {
+        return orderRepository.findByIdAsResponseForUser(orderId, userId)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
     }
 
@@ -68,7 +82,9 @@ public class OrderService {
         for (UUID seatId : seatIds) {
             Offer offer = offerBySeatId.get(seatId);
             if (offer == null) {
-                throw new RuntimeException("No offer found for seat: " + seatId);
+                throw new IllegalArgumentException(
+                        "One or more selected seats are no longer on sale. Return to the seat map and choose other seats."
+                );
             }
             totalPrice += offer.getPrice();
         }

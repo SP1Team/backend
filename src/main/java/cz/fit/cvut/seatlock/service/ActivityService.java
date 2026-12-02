@@ -279,7 +279,8 @@ public class ActivityService {
             Offer offer = offerBySeatId.get(seat.getId());
             TicketType type = offer != null ? offer.getType() : TicketType.STANDARD;
 
-            SeatMapTicket ticket = new SeatMapTicket(seat.getId(), seat.getSeatNumber(), seat.getRowNumber(), type);
+            Double price = offer == null ? null : offer.getPrice();
+            SeatMapTicket ticket = new SeatMapTicket(seat.getId(), seat.getSeatNumber(), seat.getRowNumber(), type, price);
             ticketsByRow.computeIfAbsent(seat.getRowNumber(), k -> new ArrayList<>()).add(ticket);
         }
 
