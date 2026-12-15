@@ -30,7 +30,7 @@ public class UserResolver {
         if (details == null) {
             return null;
         }
-        return service.me(details.getUsername());
+        return service.me(details.getId());
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -45,6 +45,6 @@ public class UserResolver {
             @AuthenticationPrincipal SeatlockUserDetails details,
             @Argument @Valid UpdateUserRequest input
     ){
-        return service.updateUser(details.getUsername(), input);
+        return service.updateUser(details.getId(), input);
     }
 }

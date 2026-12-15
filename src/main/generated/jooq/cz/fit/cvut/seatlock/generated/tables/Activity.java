@@ -8,12 +8,15 @@ import cz.fit.cvut.seatlock.generated.Keys;
 import cz.fit.cvut.seatlock.generated.Public;
 import cz.fit.cvut.seatlock.generated.tables.ActivityCategory.ActivityCategoryPath;
 import cz.fit.cvut.seatlock.generated.tables.ActivityPerformer.ActivityPerformerPath;
+import cz.fit.cvut.seatlock.generated.tables.AppUser.AppUserPath;
 import cz.fit.cvut.seatlock.generated.tables.Hall.HallPath;
 import cz.fit.cvut.seatlock.generated.tables.Offer.OfferPath;
 import cz.fit.cvut.seatlock.generated.tables.Performer.PerformerPath;
+import cz.fit.cvut.seatlock.generated.tables.UserFavoriteActivity.UserFavoriteActivityPath;
 import cz.fit.cvut.seatlock.generated.tables.records.ActivityRecord;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.Collection;
@@ -102,6 +105,11 @@ public class Activity extends TableImpl<ActivityRecord> {
      * The column <code>public.activity.hall_id</code>.
      */
     public final TableField<ActivityRecord, UUID> HALL_ID = createField(DSL.name("hall_id"), SQLDataType.UUID.nullable(false), this, "");
+
+    /**
+     * The column <code>public.activity.cancelled_at</code>.
+     */
+    public final TableField<ActivityRecord, LocalDateTime> CANCELLED_AT = createField(DSL.name("cancelled_at"), SQLDataType.LOCALDATETIME(6), this, "");
 
     private Activity(Name alias, Table<ActivityRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -233,6 +241,19 @@ public class Activity extends TableImpl<ActivityRecord> {
             _offer = new OfferPath(this, null, Keys.OFFER__FK_OFFER_ACTIVITY_ID.getInverseKey());
 
         return _offer;
+    }
+
+    private transient UserFavoriteActivityPath _userFavoriteActivity;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.user_favorite_activity</code> table
+     */
+    public UserFavoriteActivityPath userFavoriteActivity() {
+        if (_userFavoriteActivity == null)
+            _userFavoriteActivity = new UserFavoriteActivityPath(this, null, Keys.USER_FAVORITE_ACTIVITY__FK_UFA_ACTIVITY_ID.getInverseKey());
+
+        return _userFavoriteActivity;
     }
 
     /**

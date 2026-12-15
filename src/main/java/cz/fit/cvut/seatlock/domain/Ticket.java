@@ -19,6 +19,8 @@ public class Ticket {
 
     private TicketStatus status;
 
+    private java.math.BigDecimal purchasePrice;
+
     private Order order;
 
     private Seat seat;

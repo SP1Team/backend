@@ -43,11 +43,15 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/login-token").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/graphiql", "/graphiql/**", "/vendor/**").permitAll()
                         .requestMatchers("/graphql").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/activities/*/waiting-list").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auctions/mine", "/api/auctions/participating", "/api/auctions/my-tickets", "/api/auctions/eligibility", "/api/auctions/notifications", "/api/auctions/won", "/api/auctions/awaiting-payment", "/api/auctions/sales-history", "/api/auctions/history").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/auctions", "/api/auctions/*", "/api/auctions/*/bids").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
@@ -55,7 +59,7 @@ public class SecurityConfig {
                             response.setStatus(401);
                             response.setContentType("application/json");
                             response.getWriter().write("{\"error\":\"Authentication is required\",\"code\":\"UNAUTHORIZED\"}");
-                        }, request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/admin/"))
+                        }, request -> request.getRequestURI().startsWith(request.getContextPath() + "/api/"))
                         .defaultAccessDeniedHandlerFor((request, response, ex) -> {
                             response.setStatus(403);
                             response.setContentType("application/json");
@@ -94,7 +98,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(allowedOrigins);
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
 

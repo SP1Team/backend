@@ -37,7 +37,8 @@ public class SeatlockUserDetailsService implements UserDetailsService {
                 user.getId(),
                 user.getEmail(),
                 user.getPassword(),
-                authorities
+                authorities,
+                user.getAccountStatus() == cz.fit.cvut.seatlock.domain.enums.AccountStatus.BANNED
         );
     }
 }

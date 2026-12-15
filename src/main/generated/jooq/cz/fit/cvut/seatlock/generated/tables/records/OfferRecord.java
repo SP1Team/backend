@@ -6,6 +6,7 @@ package cz.fit.cvut.seatlock.generated.tables.records;
 
 import cz.fit.cvut.seatlock.generated.tables.Offer;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.jooq.Record1;
@@ -51,15 +52,15 @@ public class OfferRecord extends UpdatableRecordImpl<OfferRecord> {
     /**
      * Setter for <code>public.offer.price</code>.
      */
-    public void setPrice(Double value) {
+    public void setPrice(BigDecimal value) {
         set(2, value);
     }
 
     /**
      * Getter for <code>public.offer.price</code>.
      */
-    public Double getPrice() {
-        return (Double) get(2);
+    public BigDecimal getPrice() {
+        return (BigDecimal) get(2);
     }
 
     /**
@@ -99,7 +100,7 @@ public class OfferRecord extends UpdatableRecordImpl<OfferRecord> {
     /**
      * Create a detached, initialised OfferRecord
      */
-    public OfferRecord(UUID id, String type, Double price, UUID activityId) {
+    public OfferRecord(UUID id, String type, BigDecimal price, UUID activityId) {
         super(Offer.OFFER);
 
         setId(id);

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="04-auction-purchase-history" author="seatlock">
+        <!-- No backfill: the mutable offer and order total cannot prove a ticket's purchase price. -->
+        <addColumn tableName="ticket"><column name="purchase_price" type="NUMERIC"/></addColumn>
+        <addColumn tableName="activity"><column name="cancelled_at" type="TIMESTAMP"/></addColumn>
+        <!-- Preserve the existing float's shortest round-trip decimal representation. -->
+        <sql dbms="postgresql">
+            ALTER TABLE offer ALTER COLUMN price TYPE NUMERIC USING price::text::numeric;
+            ALTER TABLE app_order ALTER COLUMN total_price TYPE NUMERIC USING total_price::text::numeric;
+        </sql>
+        <sql dbms="!postgresql">
+            ALTER TABLE offer ALTER COLUMN price NUMERIC;
+            ALTER TABLE app_order ALTER COLUMN total_price NUMERIC;
+        </sql>
+        <sql>ALTER TABLE ticket ADD CONSTRAINT ck_ticket_purchase_price CHECK (purchase_price IS NULL OR purchase_price &gt;= 0);</sql>
+        <createTable tableName="auction_command">
+            <column name="user_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_command_user" references="app_user(id)"/></column>
+            <column name="request_key" type="UUID"><constraints nullable="false"/></column>
+            <column name="operation" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="fingerprint" type="VARCHAR(256)"><constraints nullable="false"/></column>
+            <column name="auction_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_command_auction" references="auction(id)"/></column>
+            <column name="bid_id" type="UUID"><constraints foreignKeyName="fk_auction_command_bid" references="auction_bid(id)"/></column>
+        </createTable>
+        <addPrimaryKey tableName="auction_command" columnNames="user_id,request_key" constraintName="pk_auction_command"/>
+        <createTable tableName="auction_buy_now_completion">
+            <column name="auction_id" type="UUID"><constraints primaryKey="true" primaryKeyName="pk_auction_buy_now_completion" nullable="false" foreignKeyName="fk_buy_now_completion_auction" references="auction(id)"/></column>
+            <column name="payment_id" type="UUID"><constraints nullable="false" unique="true" uniqueConstraintName="uq_buy_now_completion_payment"/></column>
+        </createTable>
+        <rollback>
+            <dropTable tableName="auction_buy_now_completion"/>
+            <dropTable tableName="auction_command"/>
+            <sql>ALTER TABLE ticket DROP CONSTRAINT ck_ticket_purchase_price;</sql>
+            <dropColumn tableName="ticket" columnName="purchase_price"/>
+            <dropColumn tableName="activity" columnName="cancelled_at"/>
+            <modifyDataType tableName="offer" columnName="price" newDataType="DOUBLE PRECISION"/>
+            <modifyDataType tableName="app_order" columnName="total_price" newDataType="DOUBLE PRECISION"/>
+        </rollback>
+    </changeSet>
+    <changeSet id="05-auction-purchase-guards" author="seatlock" dbms="postgresql">
+        <sqlFile path="auction-purchase-guards.sql" relativeToChangelogFile="true" splitStatements="false"/>
+        <rollback><sql>
+            DROP TRIGGER preserve_ticket_purchase_price ON ticket;
+            DROP FUNCTION preserve_ticket_purchase_price();
+            ALTER TABLE ticket DROP CONSTRAINT ck_ticket_purchase_finite;
+        </sql></rollback>
+    </changeSet>
+</databaseChangeLog>

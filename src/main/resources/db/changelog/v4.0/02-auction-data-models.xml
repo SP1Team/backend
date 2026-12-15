@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="02-auction-data-models" author="seatlock">
+        <!-- Unconstrained NUMERIC retains exact values without choosing future currency/scale rules. -->
+        <createTable tableName="auction">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false" primaryKeyName="pk_auction"/></column>
+            <column name="ticket_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_ticket" references="ticket(id)"/></column>
+            <column name="seller_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_seller" references="app_user(id)"/></column>
+            <column name="original_price" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="starting_price" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="current_price" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="maximum_price" type="NUMERIC"/>
+            <column name="minimum_increment" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="buy_now_price" type="NUMERIC"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="ends_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="current_leader_id" type="UUID"><constraints foreignKeyName="fk_auction_leader" references="app_user(id)"/></column>
+            <column name="winner_id" type="UUID"><constraints foreignKeyName="fk_auction_winner" references="app_user(id)"/></column>
+            <column name="status" type="VARCHAR(32)"><constraints nullable="false"/></column>
+            <column name="payment_deadline" type="TIMESTAMP"/>
+            <column name="completed_at" type="TIMESTAMP"/>
+        </createTable>
+        <createTable tableName="auction_bid">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false" primaryKeyName="pk_auction_bid"/></column>
+            <column name="auction_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_bid_auction" references="auction(id)"/></column>
+            <column name="user_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auction_bid_user" references="app_user(id)"/></column>
+            <column name="amount" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="placed_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="type" type="VARCHAR(16)"><constraints nullable="false"/></column>
+        </createTable>
+        <createTable tableName="auto_bid">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false" primaryKeyName="pk_auto_bid"/></column>
+            <column name="auction_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auto_bid_auction" references="auction(id)"/></column>
+            <column name="user_id" type="UUID"><constraints nullable="false" foreignKeyName="fk_auto_bid_user" references="app_user(id)"/></column>
+            <column name="maximum_amount" type="NUMERIC"><constraints nullable="false"/></column>
+            <column name="status" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+            <column name="updated_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="auto_bid" columnNames="auction_id,user_id" constraintName="uq_auto_bid_auction_user"/>
+        <sql>
+            ALTER TABLE auction ADD CONSTRAINT ck_auction_status CHECK (status IN ('ACTIVE','AWAITING_PAYMENT','BUY_NOW_PENDING','COMPLETED','EXPIRED','CANCELLED','PAYMENT_EXPIRED'));
+            ALTER TABLE auction ADD CONSTRAINT ck_auction_prices CHECK (original_price &gt;= 0 AND starting_price &gt;= 0 AND current_price &gt;= starting_price AND minimum_increment &gt; 0 AND (maximum_price IS NULL OR maximum_price &gt;= current_price) AND (buy_now_price IS NULL OR buy_now_price &gt; 0));
+            ALTER TABLE auction ADD CONSTRAINT ck_auction_times CHECK (ends_at &gt; created_at AND (payment_deadline IS NULL OR payment_deadline &gt; created_at) AND (completed_at IS NULL OR completed_at &gt;= created_at));
+            ALTER TABLE auction_bid ADD CONSTRAINT ck_auction_bid_amount CHECK (amount &gt; 0);
+            ALTER TABLE auction_bid ADD CONSTRAINT ck_auction_bid_type CHECK (type IN ('MANUAL','AUTOMATIC'));
+            ALTER TABLE auto_bid ADD CONSTRAINT ck_auto_bid_amount CHECK (maximum_amount &gt; 0);
+            ALTER TABLE auto_bid ADD CONSTRAINT ck_auto_bid_status CHECK (status IN ('ACTIVE','INACTIVE'));
+            ALTER TABLE auto_bid ADD CONSTRAINT ck_auto_bid_times CHECK (updated_at &gt;= created_at);
+        </sql>
+        <createIndex tableName="auction" indexName="idx_auction_ticket_history"><column name="ticket_id"/><column name="created_at"/></createIndex>
+        <createIndex tableName="auction" indexName="idx_auction_seller"><column name="seller_id"/><column name="created_at"/></createIndex>
+        <createIndex tableName="auction" indexName="idx_auction_leader"><column name="current_leader_id"/></createIndex>
+        <createIndex tableName="auction" indexName="idx_auction_winner"><column name="winner_id"/></createIndex>
+        <createIndex tableName="auction" indexName="idx_auction_status_ends"><column name="status"/><column name="ends_at"/></createIndex>
+        <createIndex tableName="auction" indexName="idx_auction_status_payment"><column name="status"/><column name="payment_deadline"/></createIndex>
+        <createIndex tableName="auction_bid" indexName="idx_auction_bid_history"><column name="auction_id"/><column name="placed_at"/><column name="id"/></createIndex>
+        <createIndex tableName="auction_bid" indexName="idx_auction_bid_user"><column name="user_id"/></createIndex>
+        <createIndex tableName="auto_bid" indexName="idx_auto_bid_user"><column name="user_id"/></createIndex>
+        <createIndex tableName="auto_bid" indexName="idx_auto_bid_active"><column name="auction_id"/><column name="status"/><column name="created_at"/></createIndex>
+        <rollback>
+            <dropTable tableName="auto_bid"/>
+            <dropTable tableName="auction_bid"/>
+            <dropTable tableName="auction"/>
+        </rollback>
+    </changeSet>
+    <!-- Production PostgreSQL is authoritative for cross-row invariants and concurrency. -->
+    <changeSet id="03-auction-ticket-guards" author="seatlock" dbms="postgresql">
+        <sqlFile path="auction-ticket-guards.sql" relativeToChangelogFile="true" splitStatements="false"/>
+        <rollback>
+            <sql>
+                DROP TRIGGER guard_auction ON auction;
+                DROP TRIGGER guard_auction_ticket ON ticket;
+                DROP TRIGGER guard_auction_order ON app_order;
+                DROP TRIGGER preserve_auction_bid ON auction_bid;
+                DROP FUNCTION guard_auction();
+                DROP FUNCTION guard_auction_ticket();
+                DROP FUNCTION guard_auction_order();
+                DROP FUNCTION preserve_auction_bid();
+                DROP INDEX uq_auction_unfinished_ticket;
+                ALTER TABLE auction DROP CONSTRAINT ck_auction_finite_prices;
+                ALTER TABLE auction_bid DROP CONSTRAINT ck_auction_bid_finite_amount;
+                ALTER TABLE auto_bid DROP CONSTRAINT ck_auto_bid_finite_amount;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

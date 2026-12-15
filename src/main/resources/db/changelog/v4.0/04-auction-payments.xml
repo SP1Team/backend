@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="06-auction-local-payments" author="seatlock" dbms="postgresql">
+        <sqlFile path="auction-payments.sql" relativeToChangelogFile="true" splitStatements="false"/>
+        <rollback><sql>
+            DROP TABLE auction_notification;
+            DROP TABLE auction_restriction_reversal;
+            DROP TABLE auction_payment_incident;
+            DROP TABLE auction_violation;
+            DROP TABLE auction_restriction;
+            DROP TABLE order_ticket_history;
+            DROP TABLE auction_sale;
+            DROP TABLE auction_reservation;
+        </sql></rollback>
+    </changeSet>
+</databaseChangeLog>

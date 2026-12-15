@@ -6,6 +6,7 @@ package cz.fit.cvut.seatlock.generated.tables.records;
 
 import cz.fit.cvut.seatlock.generated.tables.AppOrder;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -38,15 +39,15 @@ public class AppOrderRecord extends UpdatableRecordImpl<AppOrderRecord> {
     /**
      * Setter for <code>public.app_order.total_price</code>.
      */
-    public void setTotalPrice(Double value) {
+    public void setTotalPrice(BigDecimal value) {
         set(1, value);
     }
 
     /**
      * Getter for <code>public.app_order.total_price</code>.
      */
-    public Double getTotalPrice() {
-        return (Double) get(1);
+    public BigDecimal getTotalPrice() {
+        return (BigDecimal) get(1);
     }
 
     /**
@@ -114,7 +115,7 @@ public class AppOrderRecord extends UpdatableRecordImpl<AppOrderRecord> {
     /**
      * Create a detached, initialised AppOrderRecord
      */
-    public AppOrderRecord(UUID id, Double totalPrice, String status, LocalDateTime createdAt, UUID userId) {
+    public AppOrderRecord(UUID id, BigDecimal totalPrice, String status, LocalDateTime createdAt, UUID userId) {
         super(AppOrder.APP_ORDER);
 
         setId(id);

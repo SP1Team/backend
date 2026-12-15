@@ -33,11 +33,19 @@ public class UserRepository {
                 .fetchOptionalInto(User.class);
     }
 
+    public Optional<User> findByIdForUpdate(UUID id) {
+        return dsl.selectFrom(APP_USER).where(APP_USER.ID.eq(id)).forUpdate().fetchOptionalInto(User.class);
+    }
+
     public User save(User user) {
         var record = dsl.newRecord(APP_USER, user);
         if (user.getRole() != null) {
             record.setRole(user.getRole().name());
         }
+        record.changed(APP_USER.ACCOUNT_STATUS, false);
+        record.changed(APP_USER.RESTRICTION_VERSION, false);
+        record.changed(APP_USER.LAST_BAN_VERSION, false);
+        record.changed(APP_USER.RESTRICTION_SYNCED_VERSION, false);
         if (user.getId() == null) {
             record.setId(UUID.randomUUID());
             record.insert();
@@ -45,6 +53,10 @@ public class UserRepository {
             record.update();
         }
         return record.into(User.class);
+    }
+
+    public void recordSuccessfulLogin(UUID userId) {
+        dsl.execute("insert into user_login_day(user_id,login_date) values(?,(clock_timestamp() at time zone 'Europe/Prague')::date) on conflict do nothing", userId);
     }
 
     public boolean updateRoleToOrganization(UUID userId) {

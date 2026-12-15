@@ -44,6 +44,7 @@ public class AuthService {
     }
 
 
+    @Transactional
     public String login(LoginRequest loginRequest) {
         UserDetails userDetails;
         try {
@@ -54,6 +55,9 @@ public class AuthService {
         if(!passwordEncoder.matches(loginRequest.password(), userDetails.getPassword())){
             throw new InvalidCredentialsException("Invalid credentials");
         }
-        return jwtUtils.generateToken(userDetails);
+        String token = jwtUtils.generateToken(userDetails);
+        if (userDetails instanceof cz.fit.cvut.seatlock.security.SeatlockUserDetails details)
+            userRepository.recordSuccessfulLogin(details.getId());
+        return token;
     }
 }

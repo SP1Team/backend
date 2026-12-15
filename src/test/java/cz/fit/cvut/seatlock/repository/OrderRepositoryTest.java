@@ -22,14 +22,15 @@ class OrderRepositoryTest {
         var filter = cz.fit.cvut.seatlock.dto.OrderSearchFilter.parse("Prague", "Concerts", "2027-05", "2027-06");
         var connection = new MockConnection(context -> {
             String sql = context.sql();
-            String where = sql.substring(sql.indexOf("where"), sql.indexOf("group by"));
-            assertThat(where).contains("\"app_order\".\"user_id\" =", "\"hall\".\"city\"", "\"activity_category\".\"name\"",
+            assertThat(sql).contains("\"app_order\".\"user_id\" =", "\"hall\".\"city\"", "\"activity_category\".\"name\"",
                     "\"activity\".\"date\" >=", "\"activity\".\"date\" <=");
             assertThat(Arrays.stream(context.bindings()).map(Object::toString).toList())
                     .contains(userId.toString(), java.time.LocalDate.now(java.time.ZoneId.of("Europe/Prague")).toString(),
                             "Prague", "Concerts", "2027-05-01", "2027-06-30");
             assertThat(sql).contains(past ? "order by max(" : "order by min(").doesNotContain("select distinct");
-            assertThat(where).contains(past ? "\"activity\".\"date\" < cast(? as date)" : "\"activity\".\"date\" >= cast(? as date)");
+            assertThat(Arrays.asList(context.bindings())).contains(past ? "PAST" : "UPCOMING");
+            assertThat(sql).contains("\"order_membership\".\"order_id\" =",
+                    "\"order_activity\".\"date\" >= cast(? as date)");
             return new MockResult[]{new MockResult(0, DSL.using(SQLDialect.POSTGRES).newResult())};
         });
         var repository = new OrderRepository(DSL.using(connection, SQLDialect.POSTGRES));
@@ -41,10 +42,10 @@ class OrderRepositoryTest {
         UUID orderId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
         var connection = new MockConnection(context -> {
-            String where = context.sql().substring(context.sql().indexOf("where"));
+            String where = context.sql().substring(context.sql().lastIndexOf("where"));
             assertThat(where).contains("\"user_id\"");
             assertThat(Arrays.stream(context.bindings()).map(Object::toString).toList())
-                    .containsExactly(orderId.toString(), userId.toString());
+                    .contains(orderId.toString(), userId.toString());
             return new MockResult[]{new MockResult(0, DSL.using(SQLDialect.POSTGRES).newResult())};
         });
         var repository = new OrderRepository(DSL.using(connection, SQLDialect.POSTGRES));

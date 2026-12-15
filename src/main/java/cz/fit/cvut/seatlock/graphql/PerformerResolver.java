@@ -22,22 +22,26 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PerformerResolver {
     private final PerformerService performerService;
+    private final cz.fit.cvut.seatlock.security.AccountRestrictions restrictions;
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean createPerformer(@Argument @Valid PerformerRequest input) {
+        restrictions.requireManagement();
         return performerService.createPerformer(input);
     }
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean updatePerformer(@Argument @Valid PerformerRequest input, @Argument UUID id) {
+        restrictions.requireManagement();
         return performerService.updatePerformer(input, id);
     }
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean deletePerformer(@Argument UUID id){
+        restrictions.requireManagement();
         return performerService.deletePerformer(id);
     }
 

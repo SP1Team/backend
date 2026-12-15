@@ -22,6 +22,10 @@ public class ActivityRepository {
 
     private final DSLContext dsl;
 
+    public void lockForSale(UUID id) {
+        dsl.select(ACTIVITY.ID).from(ACTIVITY).where(ACTIVITY.ID.eq(id)).forUpdate().fetch();
+    }
+
     public List<Activity> findAll() {
         return dsl.selectFrom(ACTIVITY)
                 .fetchInto(Activity.class);

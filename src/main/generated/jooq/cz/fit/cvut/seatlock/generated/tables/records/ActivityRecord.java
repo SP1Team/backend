@@ -7,6 +7,7 @@ package cz.fit.cvut.seatlock.generated.tables.records;
 import cz.fit.cvut.seatlock.generated.tables.Activity;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.UUID;
 
@@ -134,6 +135,20 @@ public class ActivityRecord extends UpdatableRecordImpl<ActivityRecord> {
         return (UUID) get(7);
     }
 
+    /**
+     * Setter for <code>public.activity.cancelled_at</code>.
+     */
+    public void setCancelledAt(LocalDateTime value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>public.activity.cancelled_at</code>.
+     */
+    public LocalDateTime getCancelledAt() {
+        return (LocalDateTime) get(8);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -157,7 +172,7 @@ public class ActivityRecord extends UpdatableRecordImpl<ActivityRecord> {
     /**
      * Create a detached, initialised ActivityRecord
      */
-    public ActivityRecord(UUID id, String name, LocalDate date, LocalTime startTime, LocalTime endTime, String description, UUID activityCategoryId, UUID hallId) {
+    public ActivityRecord(UUID id, String name, LocalDate date, LocalTime startTime, LocalTime endTime, String description, UUID activityCategoryId, UUID hallId, LocalDateTime cancelledAt) {
         super(Activity.ACTIVITY);
 
         setId(id);
@@ -168,6 +183,7 @@ public class ActivityRecord extends UpdatableRecordImpl<ActivityRecord> {
         setDescription(description);
         setActivityCategoryId(activityCategoryId);
         setHallId(hallId);
+        setCancelledAt(cancelledAt);
         resetChangedOnNotNull();
     }
 }

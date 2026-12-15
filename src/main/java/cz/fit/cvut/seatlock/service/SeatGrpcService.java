@@ -20,6 +20,22 @@ import java.util.stream.Collectors;
 public class SeatGrpcService extends SeatServiceGrpc.SeatServiceImplBase {
 
     private final TicketRepository ticketRepository;
+    private final cz.fit.cvut.seatlock.repository.UserModerationRepository moderationRepository;
+
+    @Override
+    public void getUserRestriction(com.seatlock.grpc.seats.GetUserRestrictionRequest request,
+            StreamObserver<com.seatlock.grpc.seats.GetUserRestrictionResponse> observer) {
+        try {
+            var state = moderationRepository.find(UUID.fromString(request.getUserId()));
+            if (state.isEmpty()) { observer.onError(Status.NOT_FOUND.asRuntimeException()); return; }
+            var restriction = state.get();
+            observer.onNext(com.seatlock.grpc.seats.GetUserRestrictionResponse.newBuilder()
+                    .setBanned(restriction.banned()).setVersion(restriction.restrictionVersion())
+                    .setLastBanVersion(restriction.lastBanVersion()).build());
+            observer.onCompleted();
+        } catch (IllegalArgumentException ex) { observer.onError(Status.INVALID_ARGUMENT.asRuntimeException()); }
+        catch (RuntimeException ex) { observer.onError(Status.UNAVAILABLE.asRuntimeException()); }
+    }
 
     @Override
     public void getPurchasedSeats(GetPurchasedSeatsRequest request, StreamObserver<GetPurchasedSeatsResponse> responseObserver) {

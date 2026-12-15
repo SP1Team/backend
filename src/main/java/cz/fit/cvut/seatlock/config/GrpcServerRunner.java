@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 public class GrpcServerRunner implements SmartLifecycle {
 
     private final SeatGrpcService seatGrpcService;
+    private final cz.fit.cvut.seatlock.security.InternalGrpcAuthentication internalAuthentication;
 
     @Value("${grpc.server.port:9090}")
     private int grpcPort;
@@ -29,7 +30,7 @@ public class GrpcServerRunner implements SmartLifecycle {
     public void start() {
         try {
             server = NettyServerBuilder.forPort(grpcPort)
-                    .addService(seatGrpcService)
+                    .addService(io.grpc.ServerInterceptors.intercept(seatGrpcService, internalAuthentication))
                     .build()
                     .start();
             running = true;

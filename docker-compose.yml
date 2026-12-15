@@ -47,6 +47,7 @@ services:
       - database_local.env
       - security.env
     environment:
+      SOCKET_INTERNAL_URL: ${SOCKET_INTERNAL_URL:-http://seatlock-ws:8081}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
     ports:

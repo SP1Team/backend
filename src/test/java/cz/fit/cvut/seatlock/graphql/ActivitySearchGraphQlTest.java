@@ -47,6 +47,9 @@ class ActivitySearchGraphQlTest {
     private ActivityService activityService;
 
     @MockitoBean
+    private cz.fit.cvut.seatlock.security.AccountRestrictions restrictions;
+
+    @MockitoBean
     private HallRepository hallRepository;
 
     @MockitoBean

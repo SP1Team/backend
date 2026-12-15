@@ -15,6 +15,15 @@ public class SeatlockUserDetails implements UserDetails {
     private final String email;
     private final String password;
     private final Collection<? extends GrantedAuthority> authorities;
+    private final boolean banned;
+
+    public SeatlockUserDetails(UUID id, String email, String password, Collection<? extends GrantedAuthority> authorities) {
+        this(id, email, password, authorities, false);
+    }
+
+    public void requireUnrestricted() {
+        if (banned) throw new cz.fit.cvut.seatlock.exception.AccountBannedException();
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

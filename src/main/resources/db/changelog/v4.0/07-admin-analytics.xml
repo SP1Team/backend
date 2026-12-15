@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+ <changeSet id="09-admin-analytics-observation" author="seatlock" dbms="postgresql">
+  <!-- Add nullable first; setting a default afterwards deliberately preserves unknown historic registration dates. -->
+  <sql>
+   ALTER TABLE app_user ADD COLUMN registered_at timestamp;
+   ALTER TABLE app_user ALTER COLUMN registered_at SET DEFAULT timezone('UTC',clock_timestamp());
+   CREATE TABLE analytics_observation (id integer PRIMARY KEY CHECK(id=1), started_at timestamp NOT NULL);
+   INSERT INTO analytics_observation VALUES(1,timezone('UTC',clock_timestamp()));
+   CREATE TABLE user_login_day (user_id uuid NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+     login_date date NOT NULL, PRIMARY KEY(user_id,login_date));
+   CREATE INDEX idx_user_login_day_date ON user_login_day(login_date,user_id);
+   CREATE INDEX idx_app_user_registered_at ON app_user(registered_at);
+   CREATE INDEX idx_app_order_analytics ON app_order(created_at) WHERE status='PAID';
+   CREATE INDEX idx_auction_sale_paid_at ON auction_sale(paid_at);
+   CREATE INDEX idx_auction_created_at ON auction(created_at);
+  </sql>
+  <rollback><sql>
+   DROP INDEX idx_auction_created_at; DROP INDEX idx_auction_sale_paid_at; DROP INDEX idx_app_order_analytics;
+   DROP TABLE user_login_day; DROP TABLE analytics_observation; DROP INDEX idx_app_user_registered_at;
+   ALTER TABLE app_user DROP COLUMN registered_at;
+  </sql></rollback>
+ </changeSet>
+</databaseChangeLog>

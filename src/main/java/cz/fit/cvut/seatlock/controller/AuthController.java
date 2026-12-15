@@ -107,6 +107,7 @@ public class AuthController {
     public ResponseEntity<Void> wsToken(
             @AuthenticationPrincipal SeatlockUserDetails userDetails,
             HttpServletResponse response) {
+        userDetails.requireUnrestricted();
         String token = jwtUtils.generateShortLivedToken(userDetails);
         ResponseCookie cookie = ResponseCookie.from("ws_token", token)
                 .httpOnly(false)

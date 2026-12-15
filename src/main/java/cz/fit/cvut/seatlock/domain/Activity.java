@@ -28,6 +28,8 @@ public class Activity {
 
     private LocalTime endTime;
 
+    private java.time.LocalDateTime cancelledAt;
+
     private String description;
 
     private UUID hallId;
