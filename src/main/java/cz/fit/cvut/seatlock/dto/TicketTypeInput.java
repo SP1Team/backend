@@ -10,5 +10,5 @@ public record TicketTypeInput(
 
         @NotNull(message = "Price must not be null")
         @Positive(message = "Price must be positive")
-        Double price
+        java.math.BigDecimal price
 ) {}

@@ -18,11 +18,23 @@ type User {
     email: String!
     role: String!
     phone: String!
+    status: String!
+}
+
+enum OrderHistorySection {
+    UPCOMING
+    PAST
+    UNDATED
 }
 
 type Order {
     id: ID!
     totalPrice: Float!
+    totalPriceExact: String
+    historySection: OrderHistorySection!
+    totalTicketCount: Int!
+    ownedTicketCount: Int!
+    transferredTicketCount: Int!
     status: String!
     createdAt: String!
     tickets: [Ticket!]!
@@ -39,6 +51,7 @@ type OrderActivity{
 }
 
 type Ticket {
+    transferred: Boolean!
     id: ID!
     seatNumber: Int!
     rowNumber: Int!

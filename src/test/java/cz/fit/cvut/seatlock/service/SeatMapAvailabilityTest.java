@@ -55,7 +55,7 @@ class SeatMapAvailabilityTest {
         var service = new OrderService(orders, users, null, offers, null, null);
         var userId = UUID.randomUUID();
         var activityId = UUID.randomUUID();
-        when(users.findById(userId)).thenReturn(Optional.of(new User()));
+        when(users.findByIdForUpdate(userId)).thenReturn(Optional.of(new User()));
         when(offers.findByActivityId(activityId)).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.checkout(userId, activityId, List.of(UUID.randomUUID())))
@@ -74,7 +74,7 @@ class SeatMapAvailabilityTest {
         var offer = new Offer();
         offer.setSeats(List.of(seat));
         offer.setType(TicketType.STANDARD);
-        offer.setPrice(price);
+        offer.setPrice(java.math.BigDecimal.valueOf(price));
         return offer;
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="v4-notifications" author="seatlock" dbms="postgresql">
+        <sqlFile path="notifications.sql" relativeToChangelogFile="true" splitStatements="false"/>
+        <rollback>
+            <sql>
+                UPDATE auction_notification a SET read_at=n.read_at FROM notification n WHERE n.id=a.id;
+                DROP TRIGGER bridge_auction_notification ON auction_notification;
+                DROP FUNCTION bridge_auction_notification();
+                DROP TABLE notification;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

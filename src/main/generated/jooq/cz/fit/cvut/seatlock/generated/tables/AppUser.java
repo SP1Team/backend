@@ -4,9 +4,18 @@
 package cz.fit.cvut.seatlock.generated.tables;
 
 
+import cz.fit.cvut.seatlock.generated.Indexes;
 import cz.fit.cvut.seatlock.generated.Keys;
 import cz.fit.cvut.seatlock.generated.Public;
+import cz.fit.cvut.seatlock.generated.tables.Activity.ActivityPath;
 import cz.fit.cvut.seatlock.generated.tables.AppOrder.AppOrderPath;
+import cz.fit.cvut.seatlock.generated.tables.Auction.AuctionPath;
+import cz.fit.cvut.seatlock.generated.tables.AuctionBid.AuctionBidPath;
+import cz.fit.cvut.seatlock.generated.tables.AuctionCommand.AuctionCommandPath;
+import cz.fit.cvut.seatlock.generated.tables.AutoBid.AutoBidPath;
+import cz.fit.cvut.seatlock.generated.tables.Performer.PerformerPath;
+import cz.fit.cvut.seatlock.generated.tables.UserFavoriteActivity.UserFavoriteActivityPath;
+import cz.fit.cvut.seatlock.generated.tables.UserFavoritePerformer.UserFavoritePerformerPath;
 import cz.fit.cvut.seatlock.generated.tables.records.AppUserRecord;
 
 import java.util.Arrays;
@@ -17,6 +26,7 @@ import java.util.UUID;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -97,6 +107,26 @@ public class AppUser extends TableImpl<AppUserRecord> {
      */
     public final TableField<AppUserRecord, String> ROLE = createField(DSL.name("role"), SQLDataType.VARCHAR(50), this, "");
 
+    /**
+     * The column <code>public.app_user.account_status</code>.
+     */
+    public final TableField<AppUserRecord, String> ACCOUNT_STATUS = createField(DSL.name("account_status"), SQLDataType.VARCHAR(16).nullable(false).defaultValue(DSL.field(DSL.raw("'ACTIVE'::character varying"), SQLDataType.VARCHAR)), this, "");
+
+    /**
+     * The column <code>public.app_user.restriction_version</code>.
+     */
+    public final TableField<AppUserRecord, Long> RESTRICTION_VERSION = createField(DSL.name("restriction_version"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
+    /**
+     * The column <code>public.app_user.last_ban_version</code>.
+     */
+    public final TableField<AppUserRecord, Long> LAST_BAN_VERSION = createField(DSL.name("last_ban_version"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
+    /**
+     * The column <code>public.app_user.restriction_synced_version</code>.
+     */
+    public final TableField<AppUserRecord, Long> RESTRICTION_SYNCED_VERSION = createField(DSL.name("restriction_synced_version"), SQLDataType.BIGINT.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.BIGINT)), this, "");
+
     private AppUser(Name alias, Table<AppUserRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -165,6 +195,11 @@ public class AppUser extends TableImpl<AppUserRecord> {
     }
 
     @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.IDX_APP_USER_ACCOUNT_STATUS);
+    }
+
+    @Override
     public UniqueKey<AppUserRecord> getPrimaryKey() {
         return Keys.PK_APP_USER;
     }
@@ -185,6 +220,118 @@ public class AppUser extends TableImpl<AppUserRecord> {
             _appOrder = new AppOrderPath(this, null, Keys.APP_ORDER__FK_APP_ORDER_USER_ID.getInverseKey());
 
         return _appOrder;
+    }
+
+    private transient AuctionBidPath _auctionBid;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auction_bid</code>
+     * table
+     */
+    public AuctionBidPath auctionBid() {
+        if (_auctionBid == null)
+            _auctionBid = new AuctionBidPath(this, null, Keys.AUCTION_BID__FK_AUCTION_BID_USER.getInverseKey());
+
+        return _auctionBid;
+    }
+
+    private transient AuctionCommandPath _auctionCommand;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.auction_command</code> table
+     */
+    public AuctionCommandPath auctionCommand() {
+        if (_auctionCommand == null)
+            _auctionCommand = new AuctionCommandPath(this, null, Keys.AUCTION_COMMAND__FK_AUCTION_COMMAND_USER.getInverseKey());
+
+        return _auctionCommand;
+    }
+
+    private transient AuctionPath _fkAuctionLeader;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auction</code>
+     * table, via the <code>fk_auction_leader</code> key
+     */
+    public AuctionPath fkAuctionLeader() {
+        if (_fkAuctionLeader == null)
+            _fkAuctionLeader = new AuctionPath(this, null, Keys.AUCTION__FK_AUCTION_LEADER.getInverseKey());
+
+        return _fkAuctionLeader;
+    }
+
+    private transient AuctionPath _fkAuctionSeller;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auction</code>
+     * table, via the <code>fk_auction_seller</code> key
+     */
+    public AuctionPath fkAuctionSeller() {
+        if (_fkAuctionSeller == null)
+            _fkAuctionSeller = new AuctionPath(this, null, Keys.AUCTION__FK_AUCTION_SELLER.getInverseKey());
+
+        return _fkAuctionSeller;
+    }
+
+    private transient AuctionPath _fkAuctionWinner;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auction</code>
+     * table, via the <code>fk_auction_winner</code> key
+     */
+    public AuctionPath fkAuctionWinner() {
+        if (_fkAuctionWinner == null)
+            _fkAuctionWinner = new AuctionPath(this, null, Keys.AUCTION__FK_AUCTION_WINNER.getInverseKey());
+
+        return _fkAuctionWinner;
+    }
+
+    private transient AutoBidPath _autoBid;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auto_bid</code>
+     * table
+     */
+    public AutoBidPath autoBid() {
+        if (_autoBid == null)
+            _autoBid = new AutoBidPath(this, null, Keys.AUTO_BID__FK_AUTO_BID_USER.getInverseKey());
+
+        return _autoBid;
+    }
+
+    private transient UserFavoriteActivityPath _userFavoriteActivity;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.user_favorite_activity</code> table
+     */
+    public UserFavoriteActivityPath userFavoriteActivity() {
+        if (_userFavoriteActivity == null)
+            _userFavoriteActivity = new UserFavoriteActivityPath(this, null, Keys.USER_FAVORITE_ACTIVITY__FK_UFA_USER_ID.getInverseKey());
+
+        return _userFavoriteActivity;
+    }
+
+    private transient UserFavoritePerformerPath _userFavoritePerformer;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.user_favorite_performer</code> table
+     */
+    public UserFavoritePerformerPath userFavoritePerformer() {
+        if (_userFavoritePerformer == null)
+            _userFavoritePerformer = new UserFavoritePerformerPath(this, null, Keys.USER_FAVORITE_PERFORMER__FK_UFP_USER_ID.getInverseKey());
+
+        return _userFavoritePerformer;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>public.auction</code> table
+     */
+    public AuctionPath auction() {
+        return autoBid().auction();
     }
 
     @Override

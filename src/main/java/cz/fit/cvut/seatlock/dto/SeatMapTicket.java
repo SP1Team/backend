@@ -8,6 +8,10 @@ public record SeatMapTicket(
         int seat,
         int row,
         TicketType type,
-        Double price
+        Double price,
+        String priceExact
 ) {
+    public SeatMapTicket(UUID id, int seat, int row, TicketType type, Double price) {
+        this(id, seat, row, type, price, price == null || !Double.isFinite(price) ? null : java.math.BigDecimal.valueOf(price).toPlainString());
+    }
 }

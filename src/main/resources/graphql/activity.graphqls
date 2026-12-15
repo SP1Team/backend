@@ -4,6 +4,7 @@ type SeatMapTicket{
     row: Int!
     type: String!
     price: Float
+    priceExact: String
 }
 
 type SeatMapRow{
@@ -13,7 +14,8 @@ type SeatMapRow{
 
 type PriceZoneInfo {
     type: String!
-    price: Float!
+    price: Float
+    priceExact: String!
 }
 
 type SeatMapResponse {
@@ -42,7 +44,8 @@ type ActivityPage {
 
 input PriceZoneInput{
     ticketType: String!
-    price: Float!
+    price: Float
+    priceExact: String
     seatIds: [ID!]!
 }
 
@@ -56,6 +59,7 @@ input ActivityInput{
     categoryId: ID!
     performer : [ID!]
     priceZones: [PriceZoneInput!]!
+    requireSeatPricing: Boolean
 }
 
 input ActivityUpdateInput{
@@ -80,6 +84,8 @@ input SearchInput{
 }
 
 extend type Query{
+    getPublicActivities(page: Int!, size: Int!, input: SearchInput): ActivityPage!
+    getPublicActivityCities(input: SearchInput): [String!]!
     getAllActivities(page: Int!, size: Int!) : ActivityPage
     getActivityById(id : ID!) : Activity
     searchActivities(input: SearchInput!) : [Activity]

@@ -34,6 +34,16 @@ public class OrderResolver {
         throw new AccessDeniedException("User not authenticated");
     }
 
+    @org.springframework.graphql.data.method.annotation.SchemaMapping(typeName="Order",field="tickets")
+    public List<cz.fit.cvut.seatlock.dto.OrderTicketResponse> tickets(Object source) {
+        return source instanceof OrderResponse response ? response.tickets()
+                : orderService.getOrderByIdForUser(((Order)source).getId(),getCurrentUserId()).tickets();
+    }
+    @org.springframework.graphql.data.method.annotation.SchemaMapping(typeName="Order",field="activity")
+    public cz.fit.cvut.seatlock.dto.OrderActivityResponse activity(Object source) {
+        return source instanceof OrderResponse response ? response.activity()
+                : orderService.getOrderByIdForUser(((Order)source).getId(),getCurrentUserId()).activity();
+    }
     @QueryMapping
     public List<Order> getOrders() {
         return orderService.getOrdersByUserId(getCurrentUserId());

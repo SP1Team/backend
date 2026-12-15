@@ -5,5 +5,8 @@ import java.util.UUID;
 public record OrderTicketResponse(
         UUID id,
         int seatNumber,
-        int rowNumber
-) {}
+        int rowNumber,
+        boolean transferred
+) {
+    public OrderTicketResponse(UUID id,int seatNumber,int rowNumber) { this(id,seatNumber,rowNumber,false); }
+}

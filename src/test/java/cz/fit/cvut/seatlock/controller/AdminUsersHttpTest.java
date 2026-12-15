@@ -48,11 +48,13 @@ class AdminUsersHttpTest {
     @Autowired JWTUtils jwt;
     @MockitoBean AdminUserRepository repository;
     @MockitoBean AuthService auth;
+    @MockitoBean cz.fit.cvut.seatlock.service.UserModerationService moderation;
+    @MockitoBean cz.fit.cvut.seatlock.service.RestrictionSyncService synchronization;
     @MockitoBean SeatlockUserDetailsService users;
 
     @BeforeEach
     void setUp() {
-        when(repository.findPage(0, 20, "")).thenReturn(List.of());
+        when(repository.findPage(0, 20, "", "ALL")).thenReturn(List.of());
     }
 
     @ParameterizedTest
@@ -77,8 +79,8 @@ class AdminUsersHttpTest {
 
     @Test
     void adminGetsOnlyMinimalFieldsAndSearchIsNormalized() throws Exception {
-        when(repository.count("alice")).thenReturn(1L);
-        when(repository.findPage(0, 20, "alice")).thenReturn(List.of(target(Role.ROLE_CUSTOMER)));
+        when(repository.count("alice", "ALL")).thenReturn(1L);
+        when(repository.findPage(0, 20, "alice", "ALL")).thenReturn(List.of(target(Role.ROLE_CUSTOMER)));
 
         mvc.perform(get("/api/admin/users").param("q", "  alice  ").with(user(ADMIN)))
                 .andExpect(status().isOk())
@@ -199,6 +201,42 @@ class AdminUsersHttpTest {
         mvc.perform(get("/api/admin/users").header("Authorization", "Bearer " + jwt.generateToken(legacyPrincipal)))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void moderationRoutesValidateReasonsAndExposePendingWithoutLeakingReason() throws Exception {
+        var result = new cz.fit.cvut.seatlock.dto.ModerationResult(TARGET_ID, "BANNED", 1, true);
+        when(synchronization.deliver(TARGET_ID)).thenReturn(result);
+        mvc.perform(post("/api/admin/users/{id}/ban", TARGET_ID).with(user(ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Internal reason\",\"expectedVersion\":0}"))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("BANNED"))
+                .andExpect(jsonPath("$.synchronizationPending").value(true)).andExpect(jsonPath("$.reason").doesNotExist());
+        verify(moderation).change(ADMIN_ID, TARGET_ID, true, "Internal reason", 0);
+        mvc.perform(post("/api/admin/users/{id}/ban", TARGET_ID).with(user(ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" \" ,\"expectedVersion\":0}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.reason").isNotEmpty());
+        mvc.perform(post("/api/admin/users/{id}/unban", TARGET_ID).with(user(ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.expectedVersion").isNotEmpty());
+        when(synchronization.deliver(TARGET_ID)).thenReturn(new cz.fit.cvut.seatlock.dto.ModerationResult(TARGET_ID,"ACTIVE",2,false));
+        mvc.perform(post("/api/admin/users/{id}/unban", TARGET_ID).with(user(ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void moderationRoutesAreAdminOnlyAndFilterIsValidated() throws Exception {
+        for (String action : List.of("ban", "unban")) {
+            mvc.perform(post("/api/admin/users/{id}/" + action, TARGET_ID).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized());
+            mvc.perform(post("/api/admin/users/{id}/" + action, TARGET_ID).with(user(principal(UUID.randomUUID(),Role.ROLE_CUSTOMER)))
+                            .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/admin/users/{id}/moderation",TARGET_ID)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/admin/users").param("status","unknown").with(user(ADMIN)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        verifyNoInteractions(moderation);
     }
 
     private MockHttpServletRequestBuilder request(String method) {

@@ -19,6 +19,27 @@ import java.util.Objects;
 public class GlobalGraphQLExceptionHandler {
 
     @GraphQlExceptionHandler
+    public GraphQLError handleEventPricingException(cz.fit.cvut.seatlock.exception.EventPricingException ex, DataFetchingEnvironment env) {
+        return GraphqlErrorBuilder.newError().errorType(ErrorType.BAD_REQUEST).message(ex.getMessage())
+                .extensions(java.util.Map.of("code", ex.getCode()))
+                .path(env.getExecutionStepInfo().getPath()).location(env.getField().getSourceLocation()).build();
+    }
+
+    @GraphQlExceptionHandler
+    public GraphQLError handleRestrictionSyncPendingException(cz.fit.cvut.seatlock.exception.RestrictionSyncPendingException ex, DataFetchingEnvironment env) {
+        return GraphqlErrorBuilder.newError().errorType(ErrorType.INTERNAL_ERROR).message(ex.getMessage())
+                .extensions(java.util.Map.of("code", "RESTRICTION_CHECK_UNAVAILABLE"))
+                .path(env.getExecutionStepInfo().getPath()).location(env.getField().getSourceLocation()).build();
+    }
+
+    @GraphQlExceptionHandler
+    public GraphQLError handleAccountBannedException(cz.fit.cvut.seatlock.exception.AccountBannedException ex, DataFetchingEnvironment env) {
+        return GraphqlErrorBuilder.newError().errorType(ErrorType.FORBIDDEN).message("Account is banned")
+                .extensions(java.util.Map.of("code", "ACCOUNT_BANNED"))
+                .path(env.getExecutionStepInfo().getPath()).location(env.getField().getSourceLocation()).build();
+    }
+
+    @GraphQlExceptionHandler
     public GraphQLError handleAccessDeniedException(AccessDeniedException ex, DataFetchingEnvironment env) {
 
         log.warn("Access denied for path: {}", env.getExecutionStepInfo().getPath());

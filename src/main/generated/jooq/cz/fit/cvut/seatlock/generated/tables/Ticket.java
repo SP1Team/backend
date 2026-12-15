@@ -7,15 +7,18 @@ package cz.fit.cvut.seatlock.generated.tables;
 import cz.fit.cvut.seatlock.generated.Keys;
 import cz.fit.cvut.seatlock.generated.Public;
 import cz.fit.cvut.seatlock.generated.tables.AppOrder.AppOrderPath;
+import cz.fit.cvut.seatlock.generated.tables.Auction.AuctionPath;
 import cz.fit.cvut.seatlock.generated.tables.Offer.OfferPath;
 import cz.fit.cvut.seatlock.generated.tables.Seat.SeatPath;
 import cz.fit.cvut.seatlock.generated.tables.records.TicketRecord;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
+import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
@@ -34,6 +37,7 @@ import org.jooq.TableField;
 import org.jooq.TableOptions;
 import org.jooq.UniqueKey;
 import org.jooq.impl.DSL;
+import org.jooq.impl.Internal;
 import org.jooq.impl.SQLDataType;
 import org.jooq.impl.TableImpl;
 
@@ -83,6 +87,11 @@ public class Ticket extends TableImpl<TicketRecord> {
      * The column <code>public.ticket.offer_id</code>.
      */
     public final TableField<TicketRecord, UUID> OFFER_ID = createField(DSL.name("offer_id"), SQLDataType.UUID.nullable(false), this, "");
+
+    /**
+     * The column <code>public.ticket.purchase_price</code>.
+     */
+    public final TableField<TicketRecord, BigDecimal> PURCHASE_PRICE = createField(DSL.name("purchase_price"), SQLDataType.NUMERIC, this, "");
 
     private Ticket(Name alias, Table<TicketRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -195,6 +204,27 @@ public class Ticket extends TableImpl<TicketRecord> {
             _seat = new SeatPath(this, Keys.TICKET__FK_TICKET_SEAT_ID, null);
 
         return _seat;
+    }
+
+    private transient AuctionPath _auction;
+
+    /**
+     * Get the implicit to-many join path to the <code>public.auction</code>
+     * table
+     */
+    public AuctionPath auction() {
+        if (_auction == null)
+            _auction = new AuctionPath(this, null, Keys.AUCTION__FK_AUCTION_TICKET.getInverseKey());
+
+        return _auction;
+    }
+
+    @Override
+    public List<Check<TicketRecord>> getChecks() {
+        return Arrays.asList(
+            Internal.createCheck(this, DSL.name("ck_ticket_purchase_finite"), "(((purchase_price IS NULL) OR (purchase_price < 'Infinity'::numeric)))", true),
+            Internal.createCheck(this, DSL.name("ck_ticket_purchase_price"), "(((purchase_price IS NULL) OR (purchase_price >= (0)::numeric)))", true)
+        );
     }
 
     @Override

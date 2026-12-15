@@ -21,7 +21,7 @@ public class Offer {
 
     private TicketType type;
 
-    private Double price;
+    private java.math.BigDecimal price;
 
     private Activity activity;
 

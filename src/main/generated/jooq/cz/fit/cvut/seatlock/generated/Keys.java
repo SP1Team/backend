@@ -31,6 +31,18 @@ import cz.fit.cvut.seatlock.generated.tables.records.TicketRecord;
 import cz.fit.cvut.seatlock.generated.tables.records.UserFavoriteActivityRecord;
 import cz.fit.cvut.seatlock.generated.tables.records.UserFavoritePerformerRecord;
 
+import cz.fit.cvut.seatlock.generated.tables.Auction;
+import cz.fit.cvut.seatlock.generated.tables.AuctionBid;
+import cz.fit.cvut.seatlock.generated.tables.AutoBid;
+import cz.fit.cvut.seatlock.generated.tables.UserModerationAudit;
+import cz.fit.cvut.seatlock.generated.tables.records.AuctionBidRecord;
+import cz.fit.cvut.seatlock.generated.tables.records.AuctionRecord;
+import cz.fit.cvut.seatlock.generated.tables.records.AutoBidRecord;
+import cz.fit.cvut.seatlock.generated.tables.records.UserModerationAuditRecord;
+
+import cz.fit.cvut.seatlock.generated.tables.AuctionCommand;
+import cz.fit.cvut.seatlock.generated.tables.records.AuctionCommandRecord;
+
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
 import org.jooq.UniqueKey;
@@ -87,4 +99,22 @@ public class Keys {
     public static final ForeignKey<UserFavoriteActivityRecord, ActivityRecord> USER_FAVORITE_ACTIVITY__FK_UFA_ACTIVITY_ID = Internal.createForeignKey(UserFavoriteActivity.USER_FAVORITE_ACTIVITY, DSL.name("fk_ufa_activity_id"), new TableField[] { UserFavoriteActivity.USER_FAVORITE_ACTIVITY.ACTIVITY_ID }, Keys.PK_ACTIVITY, new TableField[] { Activity.ACTIVITY.ID }, true);
     public static final ForeignKey<UserFavoritePerformerRecord, AppUserRecord> USER_FAVORITE_PERFORMER__FK_UFP_USER_ID = Internal.createForeignKey(UserFavoritePerformer.USER_FAVORITE_PERFORMER, DSL.name("fk_ufp_user_id"), new TableField[] { UserFavoritePerformer.USER_FAVORITE_PERFORMER.USER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
     public static final ForeignKey<UserFavoritePerformerRecord, PerformerRecord> USER_FAVORITE_PERFORMER__FK_UFP_PERFORMER_ID = Internal.createForeignKey(UserFavoritePerformer.USER_FAVORITE_PERFORMER, DSL.name("fk_ufp_performer_id"), new TableField[] { UserFavoritePerformer.USER_FAVORITE_PERFORMER.PERFORMER_ID }, Keys.PK_PERFORMER, new TableField[] { Performer.PERFORMER.ID }, true);
+
+    public static final UniqueKey<AuctionRecord> PK_AUCTION = Internal.createUniqueKey(Auction.AUCTION, DSL.name("pk_auction"), new TableField[] { Auction.AUCTION.ID }, true);
+    public static final UniqueKey<AuctionBidRecord> PK_AUCTION_BID = Internal.createUniqueKey(AuctionBid.AUCTION_BID, DSL.name("pk_auction_bid"), new TableField[] { AuctionBid.AUCTION_BID.ID }, true);
+    public static final UniqueKey<AutoBidRecord> PK_AUTO_BID = Internal.createUniqueKey(AutoBid.AUTO_BID, DSL.name("pk_auto_bid"), new TableField[] { AutoBid.AUTO_BID.ID }, true);
+    public static final UniqueKey<AutoBidRecord> UQ_AUTO_BID_AUCTION_USER = Internal.createUniqueKey(AutoBid.AUTO_BID, DSL.name("uq_auto_bid_auction_user"), new TableField[] { AutoBid.AUTO_BID.AUCTION_ID, AutoBid.AUTO_BID.USER_ID }, true);
+    public static final UniqueKey<UserModerationAuditRecord> PK_USER_MODERATION_AUDIT = Internal.createUniqueKey(UserModerationAudit.USER_MODERATION_AUDIT, DSL.name("pk_user_moderation_audit"), new TableField[] { UserModerationAudit.USER_MODERATION_AUDIT.ID }, true);
+    public static final ForeignKey<AuctionRecord, AppUserRecord> AUCTION__FK_AUCTION_LEADER = Internal.createForeignKey(Auction.AUCTION, DSL.name("fk_auction_leader"), new TableField[] { Auction.AUCTION.CURRENT_LEADER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
+    public static final ForeignKey<AuctionRecord, AppUserRecord> AUCTION__FK_AUCTION_SELLER = Internal.createForeignKey(Auction.AUCTION, DSL.name("fk_auction_seller"), new TableField[] { Auction.AUCTION.SELLER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
+    public static final ForeignKey<AuctionRecord, TicketRecord> AUCTION__FK_AUCTION_TICKET = Internal.createForeignKey(Auction.AUCTION, DSL.name("fk_auction_ticket"), new TableField[] { Auction.AUCTION.TICKET_ID }, Keys.PK_TICKET, new TableField[] { Ticket.TICKET.ID }, true);
+    public static final ForeignKey<AuctionRecord, AppUserRecord> AUCTION__FK_AUCTION_WINNER = Internal.createForeignKey(Auction.AUCTION, DSL.name("fk_auction_winner"), new TableField[] { Auction.AUCTION.WINNER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
+    public static final ForeignKey<AuctionBidRecord, AuctionRecord> AUCTION_BID__FK_AUCTION_BID_AUCTION = Internal.createForeignKey(AuctionBid.AUCTION_BID, DSL.name("fk_auction_bid_auction"), new TableField[] { AuctionBid.AUCTION_BID.AUCTION_ID }, Keys.PK_AUCTION, new TableField[] { Auction.AUCTION.ID }, true);
+    public static final ForeignKey<AuctionBidRecord, AppUserRecord> AUCTION_BID__FK_AUCTION_BID_USER = Internal.createForeignKey(AuctionBid.AUCTION_BID, DSL.name("fk_auction_bid_user"), new TableField[] { AuctionBid.AUCTION_BID.USER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
+    public static final ForeignKey<AutoBidRecord, AuctionRecord> AUTO_BID__FK_AUTO_BID_AUCTION = Internal.createForeignKey(AutoBid.AUTO_BID, DSL.name("fk_auto_bid_auction"), new TableField[] { AutoBid.AUTO_BID.AUCTION_ID }, Keys.PK_AUCTION, new TableField[] { Auction.AUCTION.ID }, true);
+    public static final ForeignKey<AutoBidRecord, AppUserRecord> AUTO_BID__FK_AUTO_BID_USER = Internal.createForeignKey(AutoBid.AUTO_BID, DSL.name("fk_auto_bid_user"), new TableField[] { AutoBid.AUTO_BID.USER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
+    public static final UniqueKey<AuctionCommandRecord> PK_AUCTION_COMMAND = Internal.createUniqueKey(AuctionCommand.AUCTION_COMMAND, DSL.name("pk_auction_command"), new TableField[] { AuctionCommand.AUCTION_COMMAND.USER_ID, AuctionCommand.AUCTION_COMMAND.REQUEST_KEY }, true);
+    public static final ForeignKey<AuctionCommandRecord, AuctionRecord> AUCTION_COMMAND__FK_AUCTION_COMMAND_AUCTION = Internal.createForeignKey(AuctionCommand.AUCTION_COMMAND, DSL.name("fk_auction_command_auction"), new TableField[] { AuctionCommand.AUCTION_COMMAND.AUCTION_ID }, Keys.PK_AUCTION, new TableField[] { Auction.AUCTION.ID }, true);
+    public static final ForeignKey<AuctionCommandRecord, AuctionBidRecord> AUCTION_COMMAND__FK_AUCTION_COMMAND_BID = Internal.createForeignKey(AuctionCommand.AUCTION_COMMAND, DSL.name("fk_auction_command_bid"), new TableField[] { AuctionCommand.AUCTION_COMMAND.BID_ID }, Keys.PK_AUCTION_BID, new TableField[] { AuctionBid.AUCTION_BID.ID }, true);
+    public static final ForeignKey<AuctionCommandRecord, AppUserRecord> AUCTION_COMMAND__FK_AUCTION_COMMAND_USER = Internal.createForeignKey(AuctionCommand.AUCTION_COMMAND, DSL.name("fk_auction_command_user"), new TableField[] { AuctionCommand.AUCTION_COMMAND.USER_ID }, Keys.PK_APP_USER, new TableField[] { AppUser.APP_USER.ID }, true);
 }

@@ -9,6 +9,10 @@ import cz.fit.cvut.seatlock.generated.tables.ActivityCategory;
 import cz.fit.cvut.seatlock.generated.tables.ActivityPerformer;
 import cz.fit.cvut.seatlock.generated.tables.AppOrder;
 import cz.fit.cvut.seatlock.generated.tables.AppUser;
+import cz.fit.cvut.seatlock.generated.tables.Auction;
+import cz.fit.cvut.seatlock.generated.tables.AuctionCommand;
+import cz.fit.cvut.seatlock.generated.tables.AuctionBid;
+import cz.fit.cvut.seatlock.generated.tables.AutoBid;
 import cz.fit.cvut.seatlock.generated.tables.Databasechangelog;
 import cz.fit.cvut.seatlock.generated.tables.Databasechangeloglock;
 import cz.fit.cvut.seatlock.generated.tables.Hall;
@@ -18,6 +22,7 @@ import cz.fit.cvut.seatlock.generated.tables.Seat;
 import cz.fit.cvut.seatlock.generated.tables.Ticket;
 import cz.fit.cvut.seatlock.generated.tables.UserFavoriteActivity;
 import cz.fit.cvut.seatlock.generated.tables.UserFavoritePerformer;
+import cz.fit.cvut.seatlock.generated.tables.UserModerationAudit;
 
 import java.util.Arrays;
 import java.util.List;
@@ -66,6 +71,22 @@ public class Public extends SchemaImpl {
     public final AppUser APP_USER = AppUser.APP_USER;
 
     /**
+     * The table <code>public.auction</code>.
+     */
+    public final Auction AUCTION = Auction.AUCTION;
+    public final AuctionCommand AUCTION_COMMAND = AuctionCommand.AUCTION_COMMAND;
+
+    /**
+     * The table <code>public.auction_bid</code>.
+     */
+    public final AuctionBid AUCTION_BID = AuctionBid.AUCTION_BID;
+
+    /**
+     * The table <code>public.auto_bid</code>.
+     */
+    public final AutoBid AUTO_BID = AutoBid.AUTO_BID;
+
+    /**
      * The table <code>public.databasechangelog</code>.
      */
     public final Databasechangelog DATABASECHANGELOG = Databasechangelog.DATABASECHANGELOG;
@@ -111,6 +132,11 @@ public class Public extends SchemaImpl {
     public final UserFavoritePerformer USER_FAVORITE_PERFORMER = UserFavoritePerformer.USER_FAVORITE_PERFORMER;
 
     /**
+     * The table <code>public.user_moderation_audit</code>.
+     */
+    public final UserModerationAudit USER_MODERATION_AUDIT = UserModerationAudit.USER_MODERATION_AUDIT;
+
+    /**
      * No further instances allowed
      */
     private Public() {
@@ -131,6 +157,10 @@ public class Public extends SchemaImpl {
             ActivityPerformer.ACTIVITY_PERFORMER,
             AppOrder.APP_ORDER,
             AppUser.APP_USER,
+            Auction.AUCTION,
+            AuctionCommand.AUCTION_COMMAND,
+            AuctionBid.AUCTION_BID,
+            AutoBid.AUTO_BID,
             Databasechangelog.DATABASECHANGELOG,
             Databasechangeloglock.DATABASECHANGELOGLOCK,
             Hall.HALL,
@@ -139,7 +169,8 @@ public class Public extends SchemaImpl {
             Seat.SEAT,
             Ticket.TICKET,
             UserFavoriteActivity.USER_FAVORITE_ACTIVITY,
-            UserFavoritePerformer.USER_FAVORITE_PERFORMER
+            UserFavoritePerformer.USER_FAVORITE_PERFORMER,
+            UserModerationAudit.USER_MODERATION_AUDIT
         );
     }
 }

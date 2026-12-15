@@ -132,6 +132,62 @@ public class AppUserRecord extends UpdatableRecordImpl<AppUserRecord> {
         return (String) get(7);
     }
 
+    /**
+     * Setter for <code>public.app_user.account_status</code>.
+     */
+    public void setAccountStatus(String value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>public.app_user.account_status</code>.
+     */
+    public String getAccountStatus() {
+        return (String) get(8);
+    }
+
+    /**
+     * Setter for <code>public.app_user.restriction_version</code>.
+     */
+    public void setRestrictionVersion(Long value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>public.app_user.restriction_version</code>.
+     */
+    public Long getRestrictionVersion() {
+        return (Long) get(9);
+    }
+
+    /**
+     * Setter for <code>public.app_user.last_ban_version</code>.
+     */
+    public void setLastBanVersion(Long value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>public.app_user.last_ban_version</code>.
+     */
+    public Long getLastBanVersion() {
+        return (Long) get(10);
+    }
+
+    /**
+     * Setter for <code>public.app_user.restriction_synced_version</code>.
+     */
+    public void setRestrictionSyncedVersion(Long value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>public.app_user.restriction_synced_version</code>.
+     */
+    public Long getRestrictionSyncedVersion() {
+        return (Long) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -155,7 +211,7 @@ public class AppUserRecord extends UpdatableRecordImpl<AppUserRecord> {
     /**
      * Create a detached, initialised AppUserRecord
      */
-    public AppUserRecord(UUID id, String email, String password, String name, String surname, String countryCode, String phoneNumber, String role) {
+    public AppUserRecord(UUID id, String email, String password, String name, String surname, String countryCode, String phoneNumber, String role, String accountStatus, Long restrictionVersion, Long lastBanVersion, Long restrictionSyncedVersion) {
         super(AppUser.APP_USER);
 
         setId(id);
@@ -166,6 +222,10 @@ public class AppUserRecord extends UpdatableRecordImpl<AppUserRecord> {
         setCountryCode(countryCode);
         setPhoneNumber(phoneNumber);
         setRole(role);
+        setAccountStatus(accountStatus);
+        setRestrictionVersion(restrictionVersion);
+        setLastBanVersion(lastBanVersion);
+        setRestrictionSyncedVersion(restrictionSyncedVersion);
         resetChangedOnNotNull();
     }
 }

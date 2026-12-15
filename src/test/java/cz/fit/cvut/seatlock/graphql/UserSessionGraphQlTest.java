@@ -69,7 +69,7 @@ class UserSessionGraphQlTest {
         User user = new User("session@example.invalid", "unused", "Test", "User", "+420", "123456789");
         user.setId(id);
         user.setRole(Role.ROLE_CUSTOMER);
-        when(users.findUserByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         var principal = new SeatlockUserDetails(id, user.getEmail(), "unused", List.of());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, List.of()));
@@ -95,7 +95,7 @@ class UserSessionGraphQlTest {
         User user = new User("checkout@example.invalid", "unused", "Test", "User", countryCode, phoneNumber);
         user.setId(UUID.randomUUID());
         user.setRole(Role.ROLE_CUSTOMER);
-        when(users.findUserByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         var principal = new SeatlockUserDetails(user.getId(), user.getEmail(), "unused", List.of());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, List.of()));
@@ -103,6 +103,27 @@ class UserSessionGraphQlTest {
         tester.document("{me{phone}}").execute().errors().verify()
                 .path("me.phone").entity(String.class).isEqualTo(expected);
         org.mockito.Mockito.verify(users, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void bannedAccountRetainsProfileWithExplicitStatusAndNoInternalReason() {
+        User user = new User("banned@example.invalid", "unused", "Test", "User", "420", "777123456");
+        user.setId(UUID.randomUUID());user.setRole(Role.ROLE_CUSTOMER);
+        user.setAccountStatus(cz.fit.cvut.seatlock.domain.enums.AccountStatus.BANNED);
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        var principal = new SeatlockUserDetails(user.getId(),user.getEmail(),"unused",List.of(Role.ROLE_CUSTOMER),true);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,principal.getAuthorities()));
+        tester.document("{me{id email status}}").execute().errors().verify()
+                .path("me.status").entity(String.class).isEqualTo("BANNED");
+    }
+
+    @Test
+    void staleLongLivedPrincipalCannotReadAnAccountReRegisteredWithTheSameEmail() {
+        var oldId=UUID.randomUUID();
+        var principal=new SeatlockUserDetails(oldId,"reused@example.invalid","unused",List.of(Role.ROLE_CUSTOMER));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,principal.getAuthorities()));
+        tester.document("{me{id email status}}").execute().errors().verify().path("me").valueIsNull();
+        org.mockito.Mockito.verify(users, org.mockito.Mockito.never()).findUserByEmail(org.mockito.ArgumentMatchers.any());
     }
 
     @TestConfiguration

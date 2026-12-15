@@ -67,18 +67,24 @@ public class OrderService {
             throw new RuntimeException("No seats selected for checkout");
         }
 
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        if (user.getAccountStatus() == cz.fit.cvut.seatlock.domain.enums.AccountStatus.BANNED)
+            throw new cz.fit.cvut.seatlock.exception.AccountBannedException();
+        if (user.getRestrictionSyncedVersion() < user.getRestrictionVersion())
+            throw new cz.fit.cvut.seatlock.exception.RestrictionSyncPendingException();
+
+        if (activityRepository != null) activityRepository.lockForSale(activityId);
         List<Offer> offers = offerRepository.findByActivityId(activityId);
         Map<UUID, Offer> offerBySeatId = OfferSeatIndex.create(offers);
 
         Order order = new Order();
         order.setUser(user);
         order.setStatus(OrderStatus.PAID);
-        order.setCreatedAt(LocalDateTime.now());
+        order.setCreatedAt(LocalDateTime.now(java.time.ZoneOffset.UTC));
         
-        double totalPrice = 0.0;
+        java.math.BigDecimal totalPrice = java.math.BigDecimal.ZERO;
         for (UUID seatId : seatIds) {
             Offer offer = offerBySeatId.get(seatId);
             if (offer == null) {
@@ -86,7 +92,7 @@ public class OrderService {
                         "One or more selected seats are no longer on sale. Return to the seat map and choose other seats."
                 );
             }
-            totalPrice += offer.getPrice();
+            totalPrice = totalPrice.add(offer.getPrice());
         }
         order.setTotalPrice(totalPrice);
         Order savedOrder = orderRepository.save(order);
@@ -108,6 +114,7 @@ public class OrderService {
             ticket.setSeat(seat);
             ticket.setOffer(offer);
             ticket.setStatus(TicketStatus.SOLD);
+            ticket.setPurchasePrice(offer.getPrice());
             ticketRepository.save(ticket);
         }
 

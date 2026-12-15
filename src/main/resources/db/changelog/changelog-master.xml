@@ -21,4 +21,11 @@
     <include file="db/changelog/v3.0/01-create-user-favorite-activity.xml"/>
     <include file="db/changelog/v3.0/02-create-user-favorite-performer.xml"/>
 
+    <include file="db/changelog/v4.0/01-user-moderation.xml"/>
+    <include file="db/changelog/v4.0/02-auction-data-models.xml"/>
+    <include file="db/changelog/v4.0/03-auction-backend.xml"/>
+    <include file="db/changelog/v4.0/04-auction-payments.xml"/>
+    <include file="db/changelog/v4.0/05-notifications.xml"/>
+    <include file="db/changelog/v4.0/06-waiting-list.xml"/>
+    <include file="db/changelog/v4.0/07-admin-analytics.xml"/>
 </databaseChangeLog>

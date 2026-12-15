@@ -470,3 +470,79 @@ Spring AI 2.x is the generation that supports Spring Boot 4; the project uses `s
 (see `pom.xml`), which is built and tested against Spring Boot 4.1.x while the parent here is 4.0.2.
 If you hit a `NoSuchMethodError` from Spring Framework during an assistant call, bump the
 `spring-boot-starter-parent` version to 4.1.x - nothing else in the assistant depends on it.
+
+
+## User moderation and socket enforcement
+
+Apply Liquibase migration `v4.0/01-user-moderation.xml` through the existing startup migration mechanism.
+Existing accounts default to `ACTIVE`. The immutable moderation audit deliberately has no foreign keys
+to mutable accounts, so deleting an account does not erase the moderation history.
+
+Set the **same strong, non-empty `SEATLOCK_INTERNAL_TOKEN`** in Java's existing `security.env` and the
+socket project's existing `.env` (both are ignored by Git). Local IDE runs must receive it in their
+environment too. No token is committed. Java authenticates all seat gRPC calls with this token;
+Go authenticates the internal restriction delivery route with it and fails startup if it is missing.
+Keep service traffic on the trusted private network; use TLS at the boundary when crossing an
+untrusted network. Do not expose gRPC publicly. Rotate the shared token in both services together.
+
+The Java Compose service sets `SOCKET_INTERNAL_URL=http://seatlock-ws:8081` by default; override it
+when the socket service has a different private address. For host/IDE runs it defaults to
+`http://localhost:8081`. The socket Compose service already uses `SPRING_GRPC_ADDR=seatlock-api:9090`.
+The original Redis address, database variables, JWT secret and `app-network` remain required.
+
+Deploy the database migration and **update every Go instance before enabling moderation clients**.
+An old Go binary does not understand the Redis restriction gate and must not remain in rotation.
+The new service also scans legacy `seat:*` reservations during the first ban cleanup, treating holds
+without generation metadata as generation zero. Owner checks and the ban watermark prevent delayed
+cleanup from deleting another owner's hold or a new hold after unban. Previously purchased SQL
+seats are restored as purchased before a held Redis key is cleared. Unban never restores holds.
+
+`POST /api/admin/users/{id}/ban` accepts `{reason, expectedVersion}`; unban accepts `{expectedVersion}`.
+A changed state, audit entry and pending synchronization version are persisted together. Repeated
+commands for the current state are idempotent. HTTP 200 confirms socket synchronization; HTTP 202
+returns `synchronizationPending=true` after a delivery failure, with the account status already saved.
+A durable scan retries pending versions every two seconds; old delivery versions cannot override
+newer ones, and `lastBanVersion` carries revocation through a quick ban/unban pair.
+Go verifies authoritative restrictions on reconnect, every new hold/purchase notification, and every
+two seconds on open connections. It fails closed when verification or Redis is unavailable.
+Checkout remains temporarily unavailable with `RESTRICTION_CHECK_UNAVAILABLE` while an unban is
+still pending synchronization, preventing payment from racing with an old cleanup snapshot.
+A network partition/Redis outage can delay physical cleanup; pending remains visible until confirmed.
+The administrator can inspect status and the internal audit at `GET /api/admin/users/{id}/moderation`.
+Reasons are never returned in `me`, socket messages, JWTs or customer errors.
+
+Banned accounts can still log in and read their own existing orders/tickets. New checkout and
+organizer mutations are rejected with `ACCOUNT_BANNED`; historical orders, sold seats and published
+events are not changed. Checkout and moderation serialize on the same user row lock. Ban is
+indefinite until an explicit unban. This release adds no payment, refund or order-expiration flow.
+
+
+Safe verification (no configured application database):
+
+```sh
+./mvnw -o -Djooq.codegen.skip=true '-Dtest=*Test,!AssistantDialogueSmokeTest,!ModerationCrossServiceTest' test
+```
+
+On JDKs that cannot attach Mockito dynamically, supply the locally installed Mockito core jar as
+`-DargLine=-javaagent:/absolute/path/to/mockito-core.jar`. The optional cross-service smoke starts
+only its own disposable PostgreSQL schema, Java gRPC/loopback control fixture and a Go
+miniredis/HTTP/WebSocket fixture. Start the isolated PostgreSQL described in
+[auction-data-models.md](docs/auction-data-models.md) before running it:
+
+```sh
+SEATLOCK_AUCTION_POSTGRES_TESTS=true SEATLOCK_CROSS_SERVICE_TEST=true \
+SEATLOCK_SOCKET_PROJECT=/path/to/seatlock_sockets \
+  ./mvnw -Djooq.codegen.skip=true -Dtest=ModerationCrossServiceTest test
+```
+
+It requires the sibling Go project's test dependencies to be downloaded and writable `GOCACHE` /
+`GOMODCACHE` directories. It never uses the application datasource or the socket project's `.env`.
+The ordinary Go verification is `go test -race ./...`; the cross-service test skips unless the Java
+fixture supplies explicit test-only addresses. Production PostgreSQL/Redis integration remains a
+separate staging check; no configured PostgreSQL or Redis is used by these tests.
+
+Waiting List (iteration 3, stage 8): [API, delivery guarantees, deployment and isolated manual checks](docs/waiting-list.md).
+
+### Admin Analytics (iteration 3, stage 9)
+
+ADMIN-only `GET /api/admin/analytics?from=YYYY-MM-DD&to=YYYY-MM-DD` uses inclusive Europe/Prague dates. Exact decimal monetary totals, separate primary/resale/Buy Now subsets, current snapshots and explicit historical coverage. [Contract and metric definitions](docs/admin-analytics.md); [implementation, tests, local update and manual checks](docs/admin-analytics-report.md).

@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 import org.jooq.Condition;
 import org.jooq.Field;
@@ -71,7 +72,7 @@ public class Offer extends TableImpl<OfferRecord> {
     /**
      * The column <code>public.offer.price</code>.
      */
-    public final TableField<OfferRecord, Double> PRICE = createField(DSL.name("price"), SQLDataType.DOUBLE.nullable(false), this, "");
+    public final TableField<OfferRecord, BigDecimal> PRICE = createField(DSL.name("price"), SQLDataType.NUMERIC.nullable(false), this, "");
 
     /**
      * The column <code>public.offer.activity_id</code>.

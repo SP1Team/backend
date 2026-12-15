@@ -6,6 +6,7 @@ package cz.fit.cvut.seatlock.generated.tables.records;
 
 import cz.fit.cvut.seatlock.generated.tables.Ticket;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.jooq.Record1;
@@ -90,6 +91,20 @@ public class TicketRecord extends UpdatableRecordImpl<TicketRecord> {
         return (UUID) get(4);
     }
 
+    /**
+     * Setter for <code>public.ticket.purchase_price</code>.
+     */
+    public void setPurchasePrice(BigDecimal value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>public.ticket.purchase_price</code>.
+     */
+    public BigDecimal getPurchasePrice() {
+        return (BigDecimal) get(5);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -113,7 +128,7 @@ public class TicketRecord extends UpdatableRecordImpl<TicketRecord> {
     /**
      * Create a detached, initialised TicketRecord
      */
-    public TicketRecord(UUID id, String status, UUID orderId, UUID seatId, UUID offerId) {
+    public TicketRecord(UUID id, String status, UUID orderId, UUID seatId, UUID offerId, BigDecimal purchasePrice) {
         super(Ticket.TICKET);
 
         setId(id);
@@ -121,6 +136,7 @@ public class TicketRecord extends UpdatableRecordImpl<TicketRecord> {
         setOrderId(orderId);
         setSeatId(seatId);
         setOfferId(offerId);
+        setPurchasePrice(purchasePrice);
         resetChangedOnNotNull();
     }
 }

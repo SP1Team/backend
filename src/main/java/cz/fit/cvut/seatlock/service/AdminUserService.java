@@ -23,15 +23,19 @@ public class AdminUserService {
     private final AdminUserRepository repository;
     private final AuthService authService;
 
-    public AdminUserPage list(int page, int size, String query) {
+    public AdminUserPage list(int page, int size, String query) { return list(page, size, query, "ALL"); }
+
+    public AdminUserPage list(int page, int size, String query, String status) {
+        if (!java.util.Set.of("ALL", "ACTIVE", "BANNED").contains(status))
+            throw new AdminUserException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid account status filter");
         String normalizedQuery = query == null ? "" : query.trim();
         if (page < 0 || size < 1 || size > 100 || (long) page * size > Integer.MAX_VALUE
                 || normalizedQuery.length() > 255) {
             throw new AdminUserException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Page must be non-negative, size must be 1 to 100 and search must not exceed 255 characters");
         }
-        long total = repository.count(normalizedQuery);
-        return new AdminUserPage(repository.findPage(page, size, normalizedQuery), page, size,
+        long total = repository.count(normalizedQuery, status);
+        return new AdminUserPage(repository.findPage(page, size, normalizedQuery, status), page, size,
                 total, (int) ((total + size - 1) / size));
     }
 

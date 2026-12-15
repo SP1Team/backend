@@ -58,6 +58,7 @@ public class SeatRepository {
         return dsl.selectFrom(SEAT)
                 .where(SEAT.ID.in(ids))
                 .and(SEAT.HALL_ID.eq(hallId))
+                .forShare()
                 .fetchInto(Seat.class);
     }
 

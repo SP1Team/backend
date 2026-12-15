@@ -6,6 +6,7 @@ import cz.fit.cvut.seatlock.dto.*;
 import cz.fit.cvut.seatlock.es_documents.ActivityDocument;
 import cz.fit.cvut.seatlock.es_documents.ActivitySearchRepository;
 import cz.fit.cvut.seatlock.events.ActivityEventDTO;
+import cz.fit.cvut.seatlock.exception.EventPricingException;
 import cz.fit.cvut.seatlock.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class ActivityService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private WaitingListChanges waitingList;
+
     private final ActivityRepository activityRepository;
     private final ActivityCategoryRepository activityCategoryRepository;
     private final HallRepository hallRepository;
@@ -35,6 +39,8 @@ public class ActivityService {
 
     @Transactional
     public Boolean createActivity(ActivityRequest request) {
+        if (Boolean.TRUE.equals(request.requireSeatPricing()) && (request.priceZones() == null || request.priceZones().isEmpty()))
+            throw new EventPricingException("SEAT_PRICING_REQUIRED", "At least one priced seat group is required when opening sales");
         if (activityRepository.findByName(request.name()).isPresent()) {
             throw new RuntimeException("Activity with this name already exists");
         }
@@ -60,7 +66,7 @@ public class ActivityService {
             for (PriceZoneRequest zone : request.priceZones()) {
                 Offer offer = new Offer();
                 offer.setActivity(newActivity);
-                offer.setPrice(zone.price());
+                offer.setPrice(zone.amount());
                 offer.setType(zone.ticketType());
 
                 if (zone.seatIds() != null && !zone.seatIds().isEmpty()) {
@@ -111,6 +117,19 @@ public class ActivityService {
             return Map.of();
         }
 
+        Set<UUID> assigned = new HashSet<>();
+        for (PriceZoneRequest zone : priceZones) {
+            if (zone == null || zone.ticketType() == null)
+                throw new EventPricingException("INVALID_PRICE_ZONE", "Every price group must have a ticket type");
+            zone.amount();
+            if (zone.seatIds() == null || zone.seatIds().isEmpty())
+                throw new EventPricingException("EMPTY_PRICE_ZONE", "Every price group must contain at least one seat");
+            for (UUID id : zone.seatIds()) {
+                if (id == null) throw new EventPricingException("SEAT_NOT_IN_HALL", "Selected seats must belong to the chosen hall");
+                if (!assigned.add(id)) throw new EventPricingException("DUPLICATE_SEAT_PRICE", "A seat can belong to only one price group");
+            }
+        }
+
         List<UUID> seatIds = priceZones.stream()
                 .filter(zone -> zone.seatIds() != null)
                 .flatMap(zone -> zone.seatIds().stream())
@@ -122,7 +141,8 @@ public class ActivityService {
         List<Seat> seats = seatRepository.findAllByIdsAndHallId(seatIds, hallId);
         Map<UUID, Seat> seatsById = seats.stream()
                 .collect(Collectors.toMap(Seat::getId, seat -> seat));
-        ensureAllIdsFound(seatIds, seatsById.keySet(), "Seat in hall " + hallId);
+        if (!seatsById.keySet().containsAll(seatIds))
+            throw new EventPricingException("SEAT_NOT_IN_HALL", "Some selected seats do not exist in the chosen hall; reload the seat map");
         return seatsById;
     }
 
@@ -148,6 +168,7 @@ public class ActivityService {
 
     @Transactional
     public Boolean deleteActivity(UUID id) {
+        if (waitingList != null) waitingList.before(id);
         Activity activity = activityRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Activity not found"));
         offerRepository.deleteByActivityId(id);
@@ -163,6 +184,7 @@ public class ActivityService {
 
     @Transactional
     public Boolean updateActivity(ActivityRequest request, UUID id) {
+        Set<UUID> before = waitingList == null ? Set.of() : waitingList.before(id);
         Activity activity = activityRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Activity not found"));
 
@@ -220,7 +242,7 @@ public class ActivityService {
             for (PriceZoneRequest zone : request.priceZones()) {
                 Offer offer = new Offer();
                 offer.setActivity(activity);
-                offer.setPrice(zone.price());
+                offer.setPrice(zone.amount());
                 offer.setType(zone.ticketType());
 
                 if (zone.seatIds() != null && !zone.seatIds().isEmpty()) {
@@ -252,6 +274,7 @@ public class ActivityService {
         }
 
         activityRepository.save(activity);
+        if (waitingList != null) waitingList.added(id, before);
 
         eventPublisher.publishEvent(new ActivityEventDTO(
                 activity.getId(),
@@ -269,7 +292,7 @@ public class ActivityService {
         List<Offer> offers = offerRepository.findByActivityId(activityId);
 
         List<PriceZoneInfo> priceZones = offers.stream()
-                .map(o -> new PriceZoneInfo(o.getType(), o.getPrice()))
+                .map(o -> new PriceZoneInfo(o.getType(), legacyPrice(o.getPrice()), o.getPrice().toPlainString()))
                 .toList();
 
         Map<UUID, Offer> offerBySeatId = OfferSeatIndex.create(offers);
@@ -279,8 +302,9 @@ public class ActivityService {
             Offer offer = offerBySeatId.get(seat.getId());
             TicketType type = offer != null ? offer.getType() : TicketType.STANDARD;
 
-            Double price = offer == null ? null : offer.getPrice();
-            SeatMapTicket ticket = new SeatMapTicket(seat.getId(), seat.getSeatNumber(), seat.getRowNumber(), type, price);
+            Double price = offer == null ? null : legacyPrice(offer.getPrice());
+            SeatMapTicket ticket = new SeatMapTicket(seat.getId(), seat.getSeatNumber(), seat.getRowNumber(), type, price,
+                    offer == null ? null : offer.getPrice().toPlainString());
             ticketsByRow.computeIfAbsent(seat.getRowNumber(), k -> new ArrayList<>()).add(ticket);
         }
 
@@ -293,6 +317,7 @@ public class ActivityService {
 
     @Transactional
     public Boolean setOffers(UUID activityId, SetOffersInput input) {
+        Set<UUID> before = waitingList == null ? Set.of() : waitingList.before(activityId);
         Activity activity = activityRepository.findById(activityId)
                 .orElseThrow(() -> new RuntimeException("Activity not found"));
 
@@ -340,11 +365,17 @@ public class ActivityService {
         OfferSeatIndex.create(offers);
 
         offerByTypeName.values().forEach(offerRepository::save);
+        if (waitingList != null) waitingList.added(activityId, before);
         return true;
     }
 
     public List<String> getCities() {
         return activityRepository.findDistinctCities();
+    }
+
+    private static Double legacyPrice(java.math.BigDecimal price) {
+        double legacy = price.doubleValue();
+        return Double.isFinite(legacy) ? legacy : null;
     }
 
     public List<Activity> search(ActivitySearchRequest request){

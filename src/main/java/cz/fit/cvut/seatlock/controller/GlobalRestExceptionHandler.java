@@ -20,9 +20,24 @@ import java.util.Map;
 @RestControllerAdvice(basePackageClasses = AuthController.class)
 public class GlobalRestExceptionHandler {
 
+    @ExceptionHandler(cz.fit.cvut.seatlock.exception.AuctionException.class)
+    public ResponseEntity<Map<String, String>> handleAuction(cz.fit.cvut.seatlock.exception.AuctionException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(Map.of("error", ex.getMessage(), "code", ex.getCode()));
+    }
+
     @ExceptionHandler(AdminUserException.class)
     public ResponseEntity<Map<String, String>> handleAdminUserException(AdminUserException ex) {
         return ResponseEntity.status(ex.getStatus()).body(Map.of("error", ex.getMessage(), "code", ex.getCode()));
+    }
+
+    @ExceptionHandler(cz.fit.cvut.seatlock.exception.RestrictionSyncPendingException.class)
+    public ResponseEntity<Map<String, String>> handleRestrictionSyncPendingException(cz.fit.cvut.seatlock.exception.RestrictionSyncPendingException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage(), "code", "RESTRICTION_CHECK_UNAVAILABLE"));
+    }
+
+    @ExceptionHandler(cz.fit.cvut.seatlock.exception.AccountBannedException.class)
+    public ResponseEntity<Map<String, String>> handleAccountBannedException(cz.fit.cvut.seatlock.exception.AccountBannedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Account is banned", "code", "ACCOUNT_BANNED"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -31,7 +46,8 @@ public class GlobalRestExceptionHandler {
                 .body(Map.of("error", "Administrator access is required", "code", "FORBIDDEN"));
     }
 
-    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class,
+            org.springframework.web.bind.MissingRequestHeaderException.class})
     public ResponseEntity<Map<String, String>> handleInvalidRequest(Exception ex) {
         return ResponseEntity.badRequest().body(Map.of("error", "Invalid request", "code", "INVALID_REQUEST"));
     }

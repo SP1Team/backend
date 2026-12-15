@@ -9,6 +9,10 @@ import cz.fit.cvut.seatlock.generated.tables.ActivityCategory;
 import cz.fit.cvut.seatlock.generated.tables.ActivityPerformer;
 import cz.fit.cvut.seatlock.generated.tables.AppOrder;
 import cz.fit.cvut.seatlock.generated.tables.AppUser;
+import cz.fit.cvut.seatlock.generated.tables.Auction;
+import cz.fit.cvut.seatlock.generated.tables.AuctionCommand;
+import cz.fit.cvut.seatlock.generated.tables.AuctionBid;
+import cz.fit.cvut.seatlock.generated.tables.AutoBid;
 import cz.fit.cvut.seatlock.generated.tables.Databasechangelog;
 import cz.fit.cvut.seatlock.generated.tables.Databasechangeloglock;
 import cz.fit.cvut.seatlock.generated.tables.Hall;
@@ -18,6 +22,7 @@ import cz.fit.cvut.seatlock.generated.tables.Seat;
 import cz.fit.cvut.seatlock.generated.tables.Ticket;
 import cz.fit.cvut.seatlock.generated.tables.UserFavoriteActivity;
 import cz.fit.cvut.seatlock.generated.tables.UserFavoritePerformer;
+import cz.fit.cvut.seatlock.generated.tables.UserModerationAudit;
 
 
 /**
@@ -50,6 +55,22 @@ public class Tables {
      * The table <code>public.app_user</code>.
      */
     public static final AppUser APP_USER = AppUser.APP_USER;
+
+    /**
+     * The table <code>public.auction</code>.
+     */
+    public static final Auction AUCTION = Auction.AUCTION;
+    public static final AuctionCommand AUCTION_COMMAND = AuctionCommand.AUCTION_COMMAND;
+
+    /**
+     * The table <code>public.auction_bid</code>.
+     */
+    public static final AuctionBid AUCTION_BID = AuctionBid.AUCTION_BID;
+
+    /**
+     * The table <code>public.auto_bid</code>.
+     */
+    public static final AutoBid AUTO_BID = AutoBid.AUTO_BID;
 
     /**
      * The table <code>public.databasechangelog</code>.
@@ -95,4 +116,9 @@ public class Tables {
      * The table <code>public.user_favorite_performer</code>.
      */
     public static final UserFavoritePerformer USER_FAVORITE_PERFORMER = UserFavoritePerformer.USER_FAVORITE_PERFORMER;
+
+    /**
+     * The table <code>public.user_moderation_audit</code>.
+     */
+    public static final UserModerationAudit USER_MODERATION_AUDIT = UserModerationAudit.USER_MODERATION_AUDIT;
 }

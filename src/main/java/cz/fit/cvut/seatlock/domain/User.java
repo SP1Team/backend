@@ -33,6 +33,11 @@ public class User {
 
     private Role role;
 
+    private cz.fit.cvut.seatlock.domain.enums.AccountStatus accountStatus = cz.fit.cvut.seatlock.domain.enums.AccountStatus.ACTIVE;
+    private long restrictionVersion;
+    private long lastBanVersion;
+    private long restrictionSyncedVersion;
+
     private List<Order> orders = new ArrayList<>();
 
     public User(String email, String password, String name, String surname, String countryCode, String phoneNumber) {

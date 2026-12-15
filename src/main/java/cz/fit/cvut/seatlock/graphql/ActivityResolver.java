@@ -35,6 +35,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ActivityResolver {
     private final ActivityService activityService;
+    private final cz.fit.cvut.seatlock.security.AccountRestrictions restrictions;
     private final HallRepository hallRepository;
     private final ActivityCategoryRepository activityCategoryRepository;
     private final PerformerRepository performerRepository;
@@ -42,24 +43,28 @@ public class ActivityResolver {
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean createActivity(@Argument @Valid ActivityRequest input) {
+        restrictions.requireManagement();
         return activityService.createActivity(input);
     }
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean setOffers(@Argument UUID activityId, @Argument @Valid SetOffersInput input) {
+        restrictions.requireManagement();
         return activityService.setOffers(activityId, input);
     }
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean deleteActivity(@Argument UUID id) {
+        restrictions.requireManagement();
         return activityService.deleteActivity(id);
     }
 
     @PreAuthorize("hasRole('ORGANIZATION')")
     @MutationMapping
     public Boolean updateActivity(@Argument @Valid ActivityRequest input, @Argument UUID id) {
+        restrictions.requireManagement();
         return activityService.updateActivity(input, id);
     }
 

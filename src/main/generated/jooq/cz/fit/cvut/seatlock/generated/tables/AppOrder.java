@@ -10,6 +10,7 @@ import cz.fit.cvut.seatlock.generated.tables.AppUser.AppUserPath;
 import cz.fit.cvut.seatlock.generated.tables.Ticket.TicketPath;
 import cz.fit.cvut.seatlock.generated.tables.records.AppOrderRecord;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collection;
@@ -67,7 +68,7 @@ public class AppOrder extends TableImpl<AppOrderRecord> {
     /**
      * The column <code>public.app_order.total_price</code>.
      */
-    public final TableField<AppOrderRecord, Double> TOTAL_PRICE = createField(DSL.name("total_price"), SQLDataType.DOUBLE.nullable(false), this, "");
+    public final TableField<AppOrderRecord, BigDecimal> TOTAL_PRICE = createField(DSL.name("total_price"), SQLDataType.NUMERIC.nullable(false), this, "");
 
     /**
      * The column <code>public.app_order.status</code>.

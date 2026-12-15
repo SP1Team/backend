@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="01-user-moderation" author="seatlock">
+        <addColumn tableName="app_user">
+            <column name="account_status" type="VARCHAR(16)" defaultValue="ACTIVE"><constraints nullable="false"/></column>
+            <column name="restriction_version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="last_ban_version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="restriction_synced_version" type="BIGINT" defaultValueNumeric="0"><constraints nullable="false"/></column>
+        </addColumn>
+        <!-- Deliberately no FK: immutable audit must survive deletion of target or actor. -->
+        <createTable tableName="user_moderation_audit">
+            <column name="id" type="UUID"><constraints primaryKey="true" nullable="false" primaryKeyName="pk_user_moderation_audit"/></column>
+            <column name="user_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="actor_id" type="UUID"><constraints nullable="false"/></column>
+            <column name="action" type="VARCHAR(16)"><constraints nullable="false"/></column>
+            <column name="reason" type="VARCHAR(1000)"/>
+            <column name="created_at" type="TIMESTAMP"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="user_moderation_audit" indexName="idx_user_moderation_audit_user"><column name="user_id"/></createIndex>
+        <createIndex tableName="app_user" indexName="idx_app_user_account_status"><column name="account_status"/></createIndex>
+        <rollback>
+            <dropTable tableName="user_moderation_audit"/>
+            <dropIndex tableName="app_user" indexName="idx_app_user_account_status"/>
+            <dropColumn tableName="app_user" columnName="restriction_synced_version"/>
+            <dropColumn tableName="app_user" columnName="last_ban_version"/>
+            <dropColumn tableName="app_user" columnName="restriction_version"/>
+            <dropColumn tableName="app_user" columnName="account_status"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

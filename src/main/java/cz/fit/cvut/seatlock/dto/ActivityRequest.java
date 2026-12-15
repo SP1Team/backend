@@ -25,8 +25,14 @@ public record ActivityRequest(
         UUID categoryId,
         UUID hallId,
         List<UUID> performer,
-        List<@Valid PriceZoneRequest> priceZones
+        List<@Valid PriceZoneRequest> priceZones,
+        Boolean requireSeatPricing
 ) {
+    public ActivityRequest(String name, LocalDate date, LocalTime startTime, LocalTime endTime,
+            String description, UUID categoryId, UUID hallId, List<UUID> performer, List<PriceZoneRequest> priceZones) {
+        this(name, date, startTime, endTime, description, categoryId, hallId, performer, priceZones, false);
+    }
+
     @AssertTrue(message = "End time must be after start time")
     public boolean isEndTimeAfterStartTime() {
         if (startTime == null || endTime == null) return true;

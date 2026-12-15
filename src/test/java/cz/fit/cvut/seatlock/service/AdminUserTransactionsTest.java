@@ -36,11 +36,11 @@ class AdminUserTransactionsTest {
         context = new AnnotationConfigApplicationContext(Config.class);
         dsl = context.getBean(DSLContext.class);
         service = context.getBean(AdminUserService.class);
-        dsl.execute("create table app_user (id uuid primary key, email varchar(255), name varchar(255), surname varchar(255), role varchar(50))");
+        dsl.execute("create table app_user (id uuid primary key, email varchar(255), name varchar(255), surname varchar(255), role varchar(50), account_status varchar(16) not null default 'ACTIVE', restriction_version bigint not null default 0, last_ban_version bigint not null default 0, restriction_synced_version bigint not null default 0)");
         dsl.execute("create table app_order (id uuid primary key, user_id uuid not null references app_user(id), status varchar(50))");
         dsl.execute("create table user_favorite_activity (user_id uuid references app_user(id), activity_id uuid)");
         dsl.execute("create table user_favorite_performer (user_id uuid references app_user(id), performer_id uuid)");
-        dsl.execute("insert into app_user values (?, 'alice@example.com', 'Alice', 'User', 'ROLE_CUSTOMER')", targetId);
+        dsl.execute("insert into app_user(id,email,name,surname,role) values (?, 'alice@example.com', 'Alice', 'User', 'ROLE_CUSTOMER')", targetId);
         dsl.execute("insert into user_favorite_activity values (?, ?)", targetId, UUID.randomUUID());
         dsl.execute("insert into user_favorite_performer values (?, ?)", targetId, UUID.randomUUID());
     }
@@ -102,8 +102,8 @@ class AdminUserTransactionsTest {
 
     @Test
     void searchIsLiteralCaseInsensitivePagedAndMinimal() {
-        dsl.execute("insert into app_user values (?, 'percent@example.com', '100%_', 'Tester', 'ROLE_CUSTOMER')", UUID.randomUUID());
-        dsl.execute("insert into app_user values (?, 'bob@example.com', 'Bob', 'Else', 'ROLE_CUSTOMER')", UUID.randomUUID());
+        dsl.execute("insert into app_user(id,email,name,surname,role) values (?, 'percent@example.com', '100%_', 'Tester', 'ROLE_CUSTOMER')", UUID.randomUUID());
+        dsl.execute("insert into app_user(id,email,name,surname,role) values (?, 'bob@example.com', 'Bob', 'Else', 'ROLE_CUSTOMER')", UUID.randomUUID());
 
         var alice = service.list(0, 20, " ALICE ");
         assertThat(alice.totalElements()).isOne();

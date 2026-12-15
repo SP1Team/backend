@@ -1,5 +1,7 @@
 package cz.fit.cvut.seatlock.domain;
 
+import cz.fit.cvut.seatlock.domain.enums.OrderHistorySection;
+
 import cz.fit.cvut.seatlock.domain.enums.OrderStatus;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -20,9 +22,21 @@ public class Order {
     @EqualsAndHashCode.Include
     private UUID id;
 
-    private Double totalPrice;
+    private java.math.BigDecimal totalPrice;
+
+    public String getTotalPriceExact() {
+        return totalPrice == null ? null : totalPrice.toPlainString();
+    }
 
     private OrderStatus status;
+
+    private OrderHistorySection historySection;
+
+    private Integer totalTicketCount;
+
+    private Integer ownedTicketCount;
+
+    private Integer transferredTicketCount;
 
     private LocalDateTime createdAt;
 
